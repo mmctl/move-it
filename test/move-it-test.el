@@ -189,6 +189,14 @@
     (move-it-region-down (region-beginning) (region-end) -1)
     (should (equal (move-it-test--contents) "aaXaa\nbbb\ncccc\n"))))
 
+(ert-deftest move-it-test-region-down-overshoot-stops-at-last-line ()
+  "Regression: an ARG past the end lands on the last line, not a new one."
+  (dolist (final '("" "\n"))
+    (move-it-test--with-buffer (concat "aaa\nbXb\nccc" final)
+      (move-it-test--select 2 1 2 2)
+      (move-it-region-down (region-beginning) (region-end) 5)
+      (should (equal (move-it-test--contents) (concat "aaa\nbb\ncXcc" final))))))
+
 (ert-deftest move-it-test-region-commands-use-start-and-end-not-point ()
   "Regression: from Lisp, START and END decide the move, wherever point is."
   (move-it-test--with-buffer "L1\nL2\nL3\nL4\nL5\n"

@@ -123,6 +123,10 @@ position of point and mark."
           (content (delete-and-extract-region start end)))
       (goto-char start)
       (forward-line arg)
+      ;; Overshooting lands on the empty line after a final newline; inserting
+      ;; there would add a line, so stay on the last real one.
+      (when (and (< 0 arg) (eobp) (bolp) (not (bobp)))
+        (forward-line -1))
       (move-to-column move-it--region-start-column)
       (let ((beg (point)))
         (save-excursion (insert content))
