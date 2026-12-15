@@ -322,6 +322,20 @@
     (move-it-region-left (region-beginning) (region-end) 2)
     (should (equal (move-it-test--contents) "aXYbcdef\n"))))
 
+(ert-deftest move-it-test-region-right-clamps-instead-of-losing-text ()
+  "Regression: overshooting the buffer end must not drop the region."
+  (move-it-test--with-buffer "abcdefXY"
+    (move-it-test--select 1 0 1 6)          ; selects "abcdef", 2 chars to spare
+    (move-it-region-right (region-beginning) (region-end) 5)
+    (should (equal (move-it-test--contents) "XYabcdef"))))
+
+(ert-deftest move-it-test-region-left-clamps-instead-of-losing-text ()
+  "Regression: overshooting the buffer start must not drop the region."
+  (move-it-test--with-buffer "XYabcdef"
+    (move-it-test--select 1 2 1 8)          ; selects "abcdef"
+    (move-it-region-left (region-beginning) (region-end) 5)
+    (should (equal (move-it-test--contents) "abcdefXY"))))
+
 (ert-deftest move-it-test-region-left-at-buffer-start-errors ()
   (move-it-test--with-buffer "abcdef\n"
     (move-it-test--select 1 0 1 3)

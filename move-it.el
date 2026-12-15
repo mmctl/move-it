@@ -135,14 +135,18 @@ position of point and mark."
 (defun move-it--region-horizontally (start end &optional arg)
   "Move the region between START and END by ARG characters, 1 right by default.
 Move |ARG| characters right, or left when ARG is negative.  Keep the
-relative position of point and mark."
+relative position of point and mark.  ARG is clamped to the room left in
+the buffer, so overshooting stops at the edge rather than signalling."
   (let ((arg (or arg 1)))
     (when (and (< arg 0) (= start (point-min)))
       (user-error "Start of region at beginning of buffer, cannot move left"))
     (when (and (< 0 arg) (= end (point-max)))
       (user-error "End of region at end of buffer, cannot move right"))
-    (let ((point-at-end (move-it--point-at-end-p))
-          (content (delete-and-extract-region start end)))
+    (let* ((arg (if (< arg 0)
+                    (max arg (- (point-min) start))
+                  (min arg (- (point-max) end))))
+           (point-at-end (move-it--point-at-end-p))
+           (content (delete-and-extract-region start end)))
       (forward-char arg)
       (let ((beg (point)))
         (save-excursion (insert content))
