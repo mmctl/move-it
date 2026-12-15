@@ -102,6 +102,20 @@
     (move-it-test--goto 2 0)
     (should-error (move-it-line-down) :type 'user-error)))
 
+(ert-deftest move-it-test-line-down-penultimate-without-final-newline ()
+  "Regression: the last line is a valid destination even with no final newline."
+  (move-it-test--with-buffer "one\ntwo\nthree"
+    (move-it-test--goto 2 0)
+    (move-it-line-down)
+    (should (equal (move-it-test--contents) "one\nthree\ntwo"))))
+
+(ert-deftest move-it-test-line-up-last-without-final-newline ()
+  "Regression: moving the final line up must not join it to its neighbour."
+  (move-it-test--with-buffer "one\ntwo\nthree"
+    (move-it-test--goto 3 0)
+    (move-it-line-up)
+    (should (equal (move-it-test--contents) "one\nthree\ntwo"))))
+
 
 ;;; Line, horizontal
 
@@ -186,6 +200,15 @@
       (should (equal (move-it-test--contents)
                      "aaaaaaaaa\nbbbbbbb\nc\ndXXdddddddd\n")))))
 
+(ert-deftest move-it-test-region-down-onto-final-line-without-final-newline ()
+  "Regression: a one-line region may move onto a final line with no newline."
+  (move-it-test--with-buffer "aaa\nbXb\nccc"
+    (move-it-test--select 2 1 2 2)
+    (move-it-region-down (region-beginning) (region-end) 1)
+    (should (equal (move-it-test--contents) "aaa\nbb\ncXcc"))
+    (should (equal (buffer-substring-no-properties (region-beginning) (region-end))
+                   "X"))))
+
 
 ;;; Region, vertical, whole lines
 
@@ -234,6 +257,20 @@
       (should-error (move-it-line-down) :type 'user-error)
       (should (equal (move-it-test--contents) contents))
       (should-not (buffer-modified-p)))))
+
+(ert-deftest move-it-test-region-whole-lines-up-without-final-newline ()
+  "Regression: moving the final block up must not join it to its neighbour."
+  (move-it-test--with-buffer "L1\nL2\nL3\nL4"
+    (move-it-test--select 3 0 4 2)
+    (move-it-region-up (region-beginning) (region-end) 1)
+    (should (equal (move-it-test--contents) "L1\nL3\nL4\nL2"))))
+
+(ert-deftest move-it-test-region-whole-lines-down-onto-final-line ()
+  "Regression: moving a block onto a final line with no newline must not join."
+  (move-it-test--with-buffer "L1\nL2\nL3"
+    (move-it-test--select 1 0 2 2)
+    (move-it-region-down (region-beginning) (region-end) 1)
+    (should (equal (move-it-test--contents) "L3\nL1\nL2"))))
 
 (ert-deftest move-it-test-region-multi-line-as-characters-when-option-off ()
   (let ((move-it-multi-line-region-whole-lines nil))
