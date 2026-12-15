@@ -183,6 +183,18 @@
       (should (equal (move-it-test--contents)
                      "aaaaaaaaa\nbbbbbbb\nc\ndddXXdddddd\n")))))
 
+(ert-deftest move-it-test-region-start-column-maintained-through-move-it-down ()
+  "The chain continues when the previous command was `move-it-down' itself."
+  (let ((move-it-maintain-region-start-column t))
+    (move-it-test--with-buffer "aaaaaaaaa\nbbbXXbbbb\nc\nddddddddd\n"
+      (move-it-test--select 2 3 2 5)
+      (let ((last-command 'set-mark-command))
+        (move-it-down))
+      (let ((last-command 'move-it-down))
+        (move-it-down))
+      (should (equal (move-it-test--contents)
+                     "aaaaaaaaa\nbbbbbbb\nc\ndddXXdddddd\n")))))
+
 (ert-deftest move-it-test-region-down-with-negative-arg-moves-up ()
   (move-it-test--with-buffer "aaaa\nbbXb\ncccc\n"
     (move-it-test--select 2 2 2 3)
@@ -401,6 +413,16 @@
     (move-it-test--select 2 1 3 1)
     (move-it-down 1)
     (should (equal (move-it-test--contents) "L1\nL4\nL2\nL3\n"))))
+
+(ert-deftest move-it-test-combined-does-not-rewrite-this-command ()
+  "`this-command' keeps naming the command actually invoked.
+`move-it--vertical-commands' lists the combined commands, so the
+start-column chain does not need them to pose as their region variants."
+  (move-it-test--with-buffer "one\ntwo\nthree\n"
+    (move-it-test--goto 2 0)
+    (let ((this-command 'move-it-down))
+      (move-it-down 1)
+      (should (eq this-command 'move-it-down)))))
 
 (provide 'move-it-test)
 ;;; move-it-test.el ends here

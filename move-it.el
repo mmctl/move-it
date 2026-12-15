@@ -67,6 +67,10 @@ block of whole lines."
   "Column the region occupied at the start of a chain of vertical moves.
 Only consulted when `move-it-maintain-region-start-column' is non-nil.")
 
+(defconst move-it--vertical-commands
+  '(move-it-up move-it-down move-it-region-up move-it-region-down)
+  "Commands that continue a chain of vertical region movement.")
+
 (defun move-it--line-above-p (pos)
   "Return non-nil if the line holding POS has a line above it."
   (save-excursion
@@ -115,7 +119,7 @@ position of point and mark."
     (when (and (< 0 arg) (not (move-it--line-below-p end)))
       (user-error "End of region on last line of buffer, cannot move down"))
     (unless (and move-it-maintain-region-start-column
-                 (memq last-command '(move-it-region-up move-it-region-down)))
+                 (memq last-command move-it--vertical-commands))
       (setq-local move-it--region-start-column (save-excursion
                                                  (goto-char start)
                                                  (current-column))))
@@ -321,10 +325,7 @@ Indent by |ARG| characters, or outdent when ARG is negative."
 Move |ARG| lines up, or down when ARG is negative.  Defaults to 1 line."
   (interactive "p")
   (if (use-region-p)
-      (progn
-        (setq this-command #'move-it-region-up)
-        (move-it-region-up (region-beginning) (region-end) arg))
-    (setq this-command #'move-it-line-up)
+      (move-it-region-up (region-beginning) (region-end) arg)
     (move-it-line-up arg)))
 
 ;;;###autoload
@@ -333,10 +334,7 @@ Move |ARG| lines up, or down when ARG is negative.  Defaults to 1 line."
 Move |ARG| lines down, or up when ARG is negative.  Defaults to 1 line."
   (interactive "p")
   (if (use-region-p)
-      (progn
-        (setq this-command #'move-it-region-down)
-        (move-it-region-down (region-beginning) (region-end) arg))
-    (setq this-command #'move-it-line-down)
+      (move-it-region-down (region-beginning) (region-end) arg)
     (move-it-line-down arg)))
 
 ;;;###autoload
@@ -347,10 +345,7 @@ Move |ARG| characters left, or right when ARG is negative.  Defaults
 to 1 character."
   (interactive "p")
   (if (use-region-p)
-      (progn
-        (setq this-command #'move-it-region-left)
-        (move-it-region-left (region-beginning) (region-end) arg))
-    (setq this-command #'move-it-line-left)
+      (move-it-region-left (region-beginning) (region-end) arg)
     (move-it-line-left arg)))
 
 ;;;###autoload
@@ -361,10 +356,7 @@ Move |ARG| characters right, or left when ARG is negative.  Defaults
 to 1 character."
   (interactive "p")
   (if (use-region-p)
-      (progn
-        (setq this-command #'move-it-region-right)
-        (move-it-region-right (region-beginning) (region-end) arg))
-    (setq this-command #'move-it-line-right)
+      (move-it-region-right (region-beginning) (region-end) arg)
     (move-it-line-right arg)))
 
 
