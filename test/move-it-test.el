@@ -1,0 +1,253 @@
+;;; move-it-test.el --- Tests for move-it -*- lexical-binding: t; -*-
+
+;;; Commentary:
+;; ERT suite for `move-it'.  Run from the project root with:
+;;
+;;   make test
+;;
+;; or directly, invoking Emacs in batch mode with
+;; "-Q -L . -l test/move-it-test.el -f ert-run-tests-batch-and-exit".
+
+;;; Code:
+
+(require 'ert)
+(require 'move-it)
+
+(defun move-it-test--contents ()
+  "Return the whole buffer as a string, without text properties."
+  (buffer-substring-no-properties (point-min) (point-max)))
+
+(defun move-it-test--goto (line column)
+  "Move point to COLUMN on LINE, both 1- and 0-based respectively."
+  (goto-char (point-min))
+  (forward-line (1- line))
+  (move-to-column column))
+
+(defun move-it-test--select (l1 c1 l2 c2)
+  "Select from line L1 column C1 to line L2 column C2, point at the latter."
+  (move-it-test--goto l1 c1)
+  (set-mark (point))
+  (move-it-test--goto l2 c2)
+  (activate-mark))
+
+(defmacro move-it-test--with-buffer (contents &rest body)
+  "Evaluate BODY in a temp buffer holding CONTENTS, point at the start."
+  (declare (indent 1) (debug (form body)))
+  `(with-temp-buffer
+     (setq-local transient-mark-mode t)
+     (insert ,contents)
+     (goto-char (point-min))
+     ,@body))
+
+
+;;; Line, vertical
+
+(ert-deftest move-it-test-line-down ()
+  (move-it-test--with-buffer "one\ntwo\nthree\n"
+    (move-it-test--goto 2 0)
+    (move-it-line-down)
+    (should (equal (move-it-test--contents) "one\nthree\ntwo\n"))
+    (should (equal (thing-at-point 'line t) "two\n"))))
+
+(ert-deftest move-it-test-line-vertical-keeps-column ()
+  (move-it-test--with-buffer "aaaaa\nbbbbb\nccccc\n"
+    (move-it-test--goto 2 3)
+    (move-it-line-down)
+    (should (equal (move-it-test--contents) "aaaaa\nccccc\nbbbbb\n"))
+    (should (= (current-column) 3))))
+
+(ert-deftest move-it-test-line-down-on-last-line-errors ()
+  (move-it-test--with-buffer "one\ntwo\n"
+    (move-it-test--goto 2 0)
+    (should-error (move-it-line-down) :type 'user-error)))
+
+(ert-deftest move-it-test-line-down-on-last-line-errors-without-final-newline ()
+  (move-it-test--with-buffer "one\ntwo"
+    (move-it-test--goto 2 0)
+    (should-error (move-it-line-down) :type 'user-error)))
+
+
+;;; Line, horizontal
+
+(ert-deftest move-it-test-line-right-indents ()
+  (move-it-test--with-buffer "body\n"
+    (move-it-test--goto 1 0)
+    (move-it-line-right 3)
+    (should (equal (move-it-test--contents) "   body\n"))))
+
+(ert-deftest move-it-test-line-left-outdents ()
+  (move-it-test--with-buffer "     body\n"
+    (move-it-test--goto 1 5)
+    (move-it-line-left 3)
+    (should (equal (move-it-test--contents) "  body\n"))))
+
+(ert-deftest move-it-test-line-left-clamps-at-column-zero ()
+  (move-it-test--with-buffer "  body\n"
+    (move-it-test--goto 1 2)
+    (move-it-line-left 10)
+    (should (equal (move-it-test--contents) "body\n"))))
+
+(ert-deftest move-it-test-line-right-with-negative-arg-outdents ()
+  (move-it-test--with-buffer "    body\n"
+    (move-it-line-right -3)
+    (should (equal (move-it-test--contents) " body\n"))))
+
+(ert-deftest move-it-test-line-horizontal-keeps-point-on-same-character ()
+  (move-it-test--with-buffer "  body\n"
+    (goto-char (point-min))
+    (search-forward "d")
+    (move-it-line-right 3)
+    (should (equal (char-before) ?d))))
+
+
+;;; Region, vertical, single line
+
+(ert-deftest move-it-test-region-down-single-line-keeps-column ()
+  (move-it-test--with-buffer "aaaaaaa\nbbbXXbbb\nccccccc\n"
+    (move-it-test--select 2 3 2 5)
+    (move-it-region-down (region-beginning) (region-end) 1)
+    (should (equal (move-it-test--contents) "aaaaaaa\nbbbbbb\ncccXXcccc\n"))))
+
+(ert-deftest move-it-test-region-vertical-keeps-region-active ()
+  (move-it-test--with-buffer "aaaaaaa\nbbbXXbbb\nccccccc\n"
+    (move-it-test--select 2 3 2 5)
+    (move-it-region-down (region-beginning) (region-end) 1)
+    (should (region-active-p))
+    (should (equal (buffer-substring-no-properties (region-beginning) (region-end))
+                   "XX"))))
+
+(ert-deftest move-it-test-region-vertical-preserves-point-mark-order ()
+  (move-it-test--with-buffer "aaaaaaa\nbbbXXbbb\nccccccc\n"
+    (move-it-test--select 2 5 2 3)          ; point before mark
+    (move-it-region-down (region-beginning) (region-end) 1)
+    (should (< (point) (mark)))))
+
+(ert-deftest move-it-test-region-start-column-maintained ()
+  "With the option on, the original column survives a short intermediate line."
+  (let ((move-it-maintain-region-start-column t))
+    (move-it-test--with-buffer "aaaaaaaaa\nbbbXXbbbb\nc\nddddddddd\n"
+      (move-it-test--select 2 3 2 5)
+      (move-it-region-down (region-beginning) (region-end) 1)
+      (let ((last-command 'move-it-region-down))
+        (move-it-region-down (region-beginning) (region-end) 1))
+      (should (equal (move-it-test--contents)
+                     "aaaaaaaaa\nbbbbbbb\nc\ndddXXdddddd\n")))))
+
+(ert-deftest move-it-test-region-down-with-negative-arg-moves-up ()
+  (move-it-test--with-buffer "aaaa\nbbXb\ncccc\n"
+    (move-it-test--select 2 2 2 3)
+    (move-it-region-down (region-beginning) (region-end) -1)
+    (should (equal (move-it-test--contents) "aaXaa\nbbb\ncccc\n"))))
+
+(ert-deftest move-it-test-region-start-column-not-maintained ()
+  "With the option off, the region tracks the column it currently sits in."
+  (let ((move-it-maintain-region-start-column nil))
+    (move-it-test--with-buffer "aaaaaaaaa\nbbbXXbbbb\nc\nddddddddd\n"
+      (move-it-test--select 2 3 2 5)
+      (move-it-region-down (region-beginning) (region-end) 1)
+      (let ((last-command 'move-it-region-down))
+        (move-it-region-down (region-beginning) (region-end) 1))
+      (should (equal (move-it-test--contents)
+                     "aaaaaaaaa\nbbbbbbb\nc\ndXXdddddddd\n")))))
+
+
+;;; Region, vertical, whole lines
+
+(ert-deftest move-it-test-region-whole-lines-down ()
+  (move-it-test--with-buffer "L1\nL2\nL3\nL4\n"
+    (move-it-test--select 2 1 3 1)
+    (move-it-region-down (region-beginning) (region-end) 1)
+    (should (equal (move-it-test--contents) "L1\nL4\nL2\nL3\n"))
+    (should (equal (buffer-substring-no-properties (region-beginning) (region-end))
+                   "2\nL"))))
+
+(ert-deftest move-it-test-region-whole-lines-preserves-point-mark-order ()
+  (move-it-test--with-buffer "L1\nL2\nL3\nL4\n"
+    (move-it-test--select 3 1 2 1)          ; point before mark
+    (move-it-region-down (region-beginning) (region-end) 1)
+    (should (< (point) (mark)))
+    (should (equal (buffer-substring-no-properties (point) (mark)) "2\nL"))))
+
+(ert-deftest move-it-test-region-whole-lines-up-with-negative-arg-moves-down ()
+  (move-it-test--with-buffer "L1\nL2\nL3\nL4\n"
+    (move-it-test--select 1 1 2 1)
+    (move-it-region-up (region-beginning) (region-end) -2)
+    (should (equal (move-it-test--contents) "L3\nL4\nL1\nL2\n"))))
+
+(ert-deftest move-it-test-region-whole-lines-up ()
+  (move-it-test--with-buffer "L1\nL2\nL3\nL4\n"
+    (move-it-test--select 3 1 4 1)
+    (move-it-region-up (region-beginning) (region-end) 1)
+    (should (equal (move-it-test--contents) "L1\nL3\nL4\nL2\n"))))
+
+(ert-deftest move-it-test-refused-move-leaves-buffer-untouched ()
+  "Regression: a refused move must not modify the buffer, even temporarily."
+  (dolist (contents '("L1\nL2\nL3" "L1\nL2\nL3\n"))
+    (dolist (region '((3 0 3 2)             ; single-line region
+                      (2 0 3 2)))           ; whole-line block
+      (move-it-test--with-buffer contents
+        (set-buffer-modified-p nil)
+        (apply #'move-it-test--select region)
+        (should-error (move-it-region-down (region-beginning) (region-end) 1)
+                      :type 'user-error)
+        (should (equal (move-it-test--contents) contents))
+        (should-not (buffer-modified-p))))
+    (move-it-test--with-buffer contents
+      (set-buffer-modified-p nil)
+      (move-it-test--goto 3 0)
+      (should-error (move-it-line-down) :type 'user-error)
+      (should (equal (move-it-test--contents) contents))
+      (should-not (buffer-modified-p)))))
+
+(ert-deftest move-it-test-region-multi-line-as-characters-when-option-off ()
+  (let ((move-it-multi-line-region-whole-lines nil))
+    (move-it-test--with-buffer "L1\nL2\nL3\nL4\n"
+      (move-it-test--select 1 1 2 1)
+      (move-it-region-down (region-beginning) (region-end) 1) ; "1\nL"
+      (should (equal (move-it-test--contents) "L2\nL1\nL3\nL4\n")))))
+
+
+;;; Region, horizontal
+
+(ert-deftest move-it-test-region-right ()
+  (move-it-test--with-buffer "abcXYdef\n"
+    (move-it-test--select 1 3 1 5)
+    (move-it-region-right (region-beginning) (region-end) 2)
+    (should (equal (move-it-test--contents) "abcdeXYf\n"))))
+
+(ert-deftest move-it-test-region-left ()
+  (move-it-test--with-buffer "abcXYdef\n"
+    (move-it-test--select 1 3 1 5)
+    (move-it-region-left (region-beginning) (region-end) 2)
+    (should (equal (move-it-test--contents) "aXYbcdef\n"))))
+
+(ert-deftest move-it-test-region-left-at-buffer-start-errors ()
+  (move-it-test--with-buffer "abcdef\n"
+    (move-it-test--select 1 0 1 3)
+    (should-error (move-it-region-left (region-beginning) (region-end) 1)
+                  :type 'user-error)))
+
+(ert-deftest move-it-test-region-whole-lines-left-outdents-and-stays-active ()
+  (move-it-test--with-buffer "    a\n    b\nc\n"
+    (move-it-test--select 1 4 2 5)
+    (move-it-region-left (region-beginning) (region-end) 2)
+    (should (equal (move-it-test--contents) "  a\n  b\nc\n"))
+    (should (region-active-p))))
+
+
+;;; Combined commands
+
+(ert-deftest move-it-test-combined-uses-line-without-region ()
+  (move-it-test--with-buffer "one\ntwo\nthree\n"
+    (move-it-test--goto 2 0)
+    (move-it-down 1)
+    (should (equal (move-it-test--contents) "one\nthree\ntwo\n"))))
+
+(ert-deftest move-it-test-combined-uses-region-when-active ()
+  (move-it-test--with-buffer "L1\nL2\nL3\nL4\n"
+    (move-it-test--select 2 1 3 1)
+    (move-it-down 1)
+    (should (equal (move-it-test--contents) "L1\nL4\nL2\nL3\n"))))
+
+(provide 'move-it-test)
+;;; move-it-test.el ends here
