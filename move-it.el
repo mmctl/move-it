@@ -197,85 +197,89 @@ same character of text; at the beginning of the line it stays put."
 ;; Region-based commands
 ;;;###autoload
 (defun move-it-region-up (start end &optional arg)
-  "Move the region between START and END ARG lines up.
+  "Move the region between START and END ARG lines up, 1 line by default.
 Move |ARG| lines up, or down when ARG is negative.  When
 `move-it-multi-line-region-whole-lines' is non-nil, a region spanning
 multiple lines moves as a block of whole lines."
   (interactive "r\np")
-  (if (or (not move-it-multi-line-region-whole-lines)
-          (= (line-number-at-pos start) (line-number-at-pos end)))
-      (move-it--region-vertically start end (- arg))
-    (move-it--wholeline-region-vertically start end (- arg))))
+  (let ((arg (- (or arg 1))))
+    (if (or (not move-it-multi-line-region-whole-lines)
+            (= (line-number-at-pos start) (line-number-at-pos end)))
+        (move-it--region-vertically start end arg)
+      (move-it--wholeline-region-vertically start end arg))))
 
 ;;;###autoload
 (defun move-it-region-down (start end &optional arg)
-  "Move the region between START and END ARG lines down.
+  "Move the region between START and END ARG lines down, 1 line by default.
 Move |ARG| lines down, or up when ARG is negative.  When
 `move-it-multi-line-region-whole-lines' is non-nil, a region spanning
 multiple lines moves as a block of whole lines."
   (interactive "r\np")
-  (if (or (not move-it-multi-line-region-whole-lines)
-          (= (line-number-at-pos start) (line-number-at-pos end)))
-      (move-it--region-vertically start end arg)
-    (move-it--wholeline-region-vertically start end arg)))
+  (let ((arg (or arg 1)))
+    (if (or (not move-it-multi-line-region-whole-lines)
+            (= (line-number-at-pos start) (line-number-at-pos end)))
+        (move-it--region-vertically start end arg)
+      (move-it--wholeline-region-vertically start end arg))))
 
 ;;;###autoload
 (defun move-it-region-left (start end &optional arg)
-  "Move the region between START and END ARG characters left.
+  "Move the region between START and END ARG characters left, 1 by default.
 Move |ARG| characters left, or right when ARG is negative.  A region
 spanning multiple lines is outdented by ARG columns as a block of whole
 lines instead."
   (interactive "r\np")
-  (if (= (line-number-at-pos start) (line-number-at-pos end))
-      (move-it--region-horizontally start end (- arg))
-    (move-it--wholeline-region-horizontally start end (- arg))))
+  (let ((arg (- (or arg 1))))
+    (if (= (line-number-at-pos start) (line-number-at-pos end))
+        (move-it--region-horizontally start end arg)
+      (move-it--wholeline-region-horizontally start end arg))))
 
 ;;;###autoload
 (defun move-it-region-right (start end &optional arg)
-  "Move the region between START and END ARG characters right.
+  "Move the region between START and END ARG characters right, 1 by default.
 Move |ARG| characters right, or left when ARG is negative.  A region
 spanning multiple lines is indented by ARG columns as a block of whole
 lines instead."
   (interactive "r\np")
-  (if (= (line-number-at-pos start) (line-number-at-pos end))
-      (move-it--region-horizontally start end arg)
-    (move-it--wholeline-region-horizontally start end arg)))
+  (let ((arg (or arg 1)))
+    (if (= (line-number-at-pos start) (line-number-at-pos end))
+        (move-it--region-horizontally start end arg)
+      (move-it--wholeline-region-horizontally start end arg))))
 
 ;; Line-based commands
 ;;;###autoload
 (defun move-it-line-up (&optional arg)
-  "Move the line at point ARG lines up.
+  "Move the line at point ARG lines up, 1 line by default.
 Move |ARG| lines up, or down when ARG is negative."
   (interactive "p")
-  (move-it--line-vertically (- arg)))
+  (move-it--line-vertically (- (or arg 1))))
 
 ;;;###autoload
 (defun move-it-line-down (&optional arg)
-  "Move the line at point ARG lines down.
+  "Move the line at point ARG lines down, 1 line by default.
 Move |ARG| lines down, or up when ARG is negative."
   (interactive "p")
-  (move-it--line-vertically arg))
+  (move-it--line-vertically (or arg 1)))
 
 ;;;###autoload
 (defun move-it-line-left (&optional arg)
-  "Outdent the line at point by ARG characters.
+  "Outdent the line at point by ARG characters, 1 character by default.
 Outdent by |ARG| characters, or indent when ARG is negative."
   (interactive "p")
-  (move-it--line-horizontally (- arg)))
+  (move-it--line-horizontally (- (or arg 1))))
 
 ;;;###autoload
 (defun move-it-line-right (&optional arg)
-  "Indent the line at point by ARG characters.
+  "Indent the line at point by ARG characters, 1 character by default.
 Indent by |ARG| characters, or outdent when ARG is negative."
   (interactive "p")
-  (move-it--line-horizontally arg))
+  (move-it--line-horizontally (or arg 1)))
 
 
 ;; Main commands (region + line combined)
 ;;;###autoload
 (defun move-it-up (&optional arg)
   "Move the active region, or else the line at point, ARG lines up.
-Move |ARG| lines up, or down when ARG is negative."
+Move |ARG| lines up, or down when ARG is negative.  Defaults to 1 line."
   (interactive "p")
   (if (use-region-p)
       (progn
@@ -287,7 +291,7 @@ Move |ARG| lines up, or down when ARG is negative."
 ;;;###autoload
 (defun move-it-down (&optional arg)
   "Move the active region, or else the line at point, ARG lines down.
-Move |ARG| lines down, or up when ARG is negative."
+Move |ARG| lines down, or up when ARG is negative.  Defaults to 1 line."
   (interactive "p")
   (if (use-region-p)
       (progn
@@ -300,7 +304,8 @@ Move |ARG| lines down, or up when ARG is negative."
 (defun move-it-left (&optional arg)
   "Move the active region, or else the line at point, ARG characters left.
 A region spanning multiple lines is outdented by ARG columns instead.
-Move |ARG| left, or right when ARG is negative."
+Move |ARG| characters left, or right when ARG is negative.  Defaults
+to 1 character."
   (interactive "p")
   (if (use-region-p)
       (progn
@@ -313,7 +318,8 @@ Move |ARG| left, or right when ARG is negative."
 (defun move-it-right (&optional arg)
   "Move the active region, or else the line at point, ARG characters right.
 A region spanning multiple lines is indented by ARG columns instead.
-Move |ARG| right, or left when ARG is negative."
+Move |ARG| characters right, or left when ARG is negative.  Defaults
+to 1 character."
   (interactive "p")
   (if (use-region-p)
       (progn

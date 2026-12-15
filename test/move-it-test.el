@@ -40,6 +40,30 @@
      ,@body))
 
 
+;;; Defaults
+
+(ert-deftest move-it-test-commands-default-to-one-unit ()
+  "Every command may be called from Lisp with no argument, moving 1 unit."
+  (dolist (case '((move-it-line-up    . "  two\n  one\n  three\n")
+                  (move-it-line-down  . "  one\n  three\n  two\n")
+                  (move-it-line-left  . "  one\n two\n  three\n")
+                  (move-it-line-right . "  one\n   two\n  three\n")
+                  (move-it-up         . "  two\n  one\n  three\n")
+                  (move-it-down       . "  one\n  three\n  two\n")
+                  (move-it-left       . "  one\n two\n  three\n")
+                  (move-it-right      . "  one\n   two\n  three\n")))
+    (move-it-test--with-buffer "  one\n  two\n  three\n"
+      (move-it-test--goto 2 2)
+      (funcall (car case))
+      (should (equal (move-it-test--contents) (cdr case))))))
+
+(ert-deftest move-it-test-line-left-defaults-to-one-character ()
+  (move-it-test--with-buffer "    body\n"
+    (move-it-test--goto 1 4)
+    (move-it-line-left)
+    (should (equal (move-it-test--contents) "   body\n"))))
+
+
 ;;; Line, vertical
 
 (ert-deftest move-it-test-line-down ()
@@ -49,12 +73,24 @@
     (should (equal (move-it-test--contents) "one\nthree\ntwo\n"))
     (should (equal (thing-at-point 'line t) "two\n"))))
 
+(ert-deftest move-it-test-line-up ()
+  (move-it-test--with-buffer "one\ntwo\nthree\n"
+    (move-it-test--goto 2 0)
+    (move-it-line-up)
+    (should (equal (move-it-test--contents) "two\none\nthree\n"))
+    (should (equal (thing-at-point 'line t) "two\n"))))
+
 (ert-deftest move-it-test-line-vertical-keeps-column ()
   (move-it-test--with-buffer "aaaaa\nbbbbb\nccccc\n"
     (move-it-test--goto 2 3)
     (move-it-line-down)
     (should (equal (move-it-test--contents) "aaaaa\nccccc\nbbbbb\n"))
     (should (= (current-column) 3))))
+
+(ert-deftest move-it-test-line-up-on-first-line-errors ()
+  (move-it-test--with-buffer "one\ntwo\n"
+    (move-it-test--goto 1 0)
+    (should-error (move-it-line-up) :type 'user-error)))
 
 (ert-deftest move-it-test-line-down-on-last-line-errors ()
   (move-it-test--with-buffer "one\ntwo\n"
