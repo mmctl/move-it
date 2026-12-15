@@ -67,6 +67,19 @@ block of whole lines."
   "Column the region occupied at the start of a chain of vertical moves.
 Only consulted when `move-it-maintain-region-start-column' is non-nil.")
 
+(defun move-it--point-at-end-p ()
+  "Return non-nil if point sits at the end of the region rather than its start."
+  (let ((m (mark t)))
+    (and m (< m (point)))))
+
+(defun move-it--reselect (beg end point-at-end)
+  "Select BEG to END, putting point at END when POINT-AT-END is non-nil.
+Keeps the region active once the current command finishes."
+  (goto-char (if point-at-end beg end))
+  (set-mark (point))
+  (goto-char (if point-at-end end beg))
+  (setq deactivate-mark nil))
+
 (defun move-it--region-vertically (start end &optional arg)
   "Move the region between START and END by ARG lines, 1 line down by default.
 Move |ARG| lines down, or up when ARG is negative.  Keep the relative
@@ -83,16 +96,13 @@ position of point and mark."
       (setq-local move-it--region-start-column (save-excursion
                                                  (goto-char start)
                                                  (current-column))))
-    (let* ((ltmp (< (mark) (point)))
-           (content (delete-and-extract-region start end)))
+    (let ((point-at-end (move-it--point-at-end-p))
+          (content (delete-and-extract-region start end)))
       (forward-line arg)
       (move-to-column move-it--region-start-column)
-      (save-excursion
-        (insert content)
-        (set-mark (point)))
-      (when ltmp
-        (exchange-point-and-mark))
-      (setq deactivate-mark nil))))
+      (let ((beg (point)))
+        (save-excursion (insert content))
+        (move-it--reselect beg (+ beg (length content)) point-at-end)))))
 
 (defun move-it--region-horizontally (start end &optional arg)
   "Move the region between START and END by ARG characters, 1 right by default.
@@ -103,15 +113,12 @@ relative position of point and mark."
       (user-error "Start of region at beginning of buffer, cannot move left"))
     (when (and (< 0 arg) (= end (point-max)))
       (user-error "End of region at end of buffer, cannot move right"))
-    (let* ((ltmp (< (mark) (point)))
-           (content (delete-and-extract-region start end)))
+    (let ((point-at-end (move-it--point-at-end-p))
+          (content (delete-and-extract-region start end)))
       (forward-char arg)
-      (save-excursion
-        (insert content)
-        (set-mark (point)))
-      (when ltmp
-        (exchange-point-and-mark))
-      (setq deactivate-mark nil))))
+      (let ((beg (point)))
+        (save-excursion (insert content))
+        (move-it--reselect beg (+ beg (length content)) point-at-end)))))
 
 (defun move-it--wholeline-region-vertically (start end &optional arg)
   "Move the lines spanned by START and END by ARG lines, 1 line down by default.
@@ -125,36 +132,32 @@ position of point and mark within the moved block."
       (user-error "Start of region on first line of buffer, cannot move up"))
     (when (and down (<= (1- (line-number-at-pos (point-max))) lnend))
       (user-error "End of region on last line of buffer, cannot move down"))
-    (let* ((ltmp (< (mark) (point)))
-           (origstart start)
-           (origend end)
-           (start (save-excursion
-                    (goto-char origstart)
-                    (line-beginning-position)))
-           (end (save-excursion
-                  (goto-char origend)
-                  (end-of-line)
-                  (if (eq (char-after) ?\n) (1+ (point)) (point))))
-           (rtob (- origstart start))
-           (rtoe (- end origend))
-           (content (delete-and-extract-region start end)))
+    (let* ((point-at-end (move-it--point-at-end-p))
+           (block-start (save-excursion
+                          (goto-char start)
+                          (line-beginning-position)))
+           (block-end (save-excursion
+                        (goto-char end)
+                        (end-of-line)
+                        (if (eq (char-after) ?\n) (1+ (point)) (point))))
+           (start-offset (- start block-start))
+           (end-offset (- block-end end))
+           (content (delete-and-extract-region block-start block-end)))
       (forward-line arg)
-      (save-excursion
-        (insert content)
-        (set-mark (- (point) rtoe)))
-      (forward-char rtob)
-      (when ltmp
-        (exchange-point-and-mark))
-      (setq deactivate-mark nil))))
+      (let ((beg (point)))
+        (save-excursion (insert content))
+        (move-it--reselect (+ beg start-offset)
+                           (+ beg (length content) (- end-offset))
+                           point-at-end)))))
 
 (defun move-it--wholeline-region-horizontally (start end &optional arg)
   "Indent the lines spanned by START and END by ARG columns, 1 by default.
 Indent by |ARG| columns, or outdent when ARG is negative.  This is mostly
 equivalent to `indent-rigidly', which see, but includes all lines with
 content in the region, not only those that start in it."
-  (let* ((start (save-excursion
-                  (goto-char start)
-                  (line-beginning-position))))
+  (let ((start (save-excursion
+                 (goto-char start)
+                 (line-beginning-position))))
     (indent-rigidly start end (or arg 1))
     (setq deactivate-mark nil)))
 
