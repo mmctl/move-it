@@ -1,10 +1,12 @@
 ;;; move-it.el --- Text movement commands -*- lexical-binding: t; -*-
 ;;
-;; Copyright (C) 2025 Matthias Meijers
+;; Copyright (C) 2025-2026 Matthias Meijers
 
 ;; Author: Matthias Meijers <kernel@mmeijers.com>
 ;; Maintainer: Matthias Meijers <kernel@mmeijers.com>
 ;; Created: 03 August 2025
+;; Version: 0.1.0
+;; Package-Requires: ((emacs "27.1"))
 
 ;; Keywords: convenience, text
 ;; URL: https://github.com/mmctl/move-it
@@ -48,12 +50,14 @@ close as possible to column it is currently in (i.e., considers the column
 before current call to command, and not the column before the first call in the
 chain)."
   :type 'boolean
+  :package-version '(move-it . "0.1.0")
   :group 'move-it)
 
 (defcustom move-it-multi-line-region-whole-lines t
   "Move whole lines whenever issuing movement commands with a region spanning
 multiple lines. Currently only affects vertical movement commands."
   :type 'boolean
+  :package-version '(move-it . "0.1.0")
   :group 'move-it)
 
 
@@ -186,6 +190,7 @@ all if it is at the beginning of the line)."
 
 
 ;; Region-based commands
+;;;###autoload
 (defun move-it-region-up (start end &optional arg)
   "Moves region defined by START and END 1 line up. With ARG, moves |ARG| lines
 up instead (down if ARG is negative). If `move-it-multi-line-region-whole-lines'
@@ -197,6 +202,7 @@ spans multiple lines."
       (move-it--region-vertically start end (- arg))
     (move-it--wholeline-region-vertically start end (- arg))))
 
+;;;###autoload
 (defun move-it-region-down (start end &optional arg)
   "Moves region defined by START and END 1 line down. With ARG, moves |ARG|
 lines down (up if ARG is negative). If `move-it-multi-line-region-whole-lines'
@@ -208,6 +214,7 @@ spans multiple lines."
       (move-it--region-vertically start end arg)
     (move-it--wholeline-region-vertically start end arg)))
 
+;;;###autoload
 (defun move-it-region-left (start end &optional arg)
   "Moves region defined by START and END 1 character left. With ARG, moves |ARG|
 lines up instead (down if ARG is negative). Moves lines (with content) in region
@@ -217,6 +224,7 @@ as a whole whenever the region spans multiple lines."
       (move-it--region-horizontally start end (- arg))
     (move-it--wholeline-region-horizontally start end (- arg))))
 
+;;;###autoload
 (defun move-it-region-right (start end &optional arg)
   "Moves region defined by START and END one character right. With ARG, moves
 |ARG| lines down (up if ARG is negative). Moves lines (with content) in region
@@ -227,24 +235,28 @@ as a whole whenever the region spans multiple lines."
     (move-it--wholeline-region-horizontally start end arg)))
 
 ;; Line-based commands
+;;;###autoload
 (defun move-it-line-up (&optional arg)
   "Moves line at point |ARG| lines up (down if ARG is negative). Defaults to
 1 line up."
   (interactive "p")
   (move-it--line-vertically (- arg)))
 
+;;;###autoload
 (defun move-it-line-down (&optional arg)
   "Moves line at point |ARG| lines down (up if ARG is negative). Defaults to
 1 line down."
   (interactive "p")
   (move-it--line-vertically arg))
 
+;;;###autoload
 (defun move-it-line-left (&optional arg)
   "Moves line at point |ARG| characters left (right if ARG is negative).
 Defaults to 1 character left."
   (interactive "p")
   (move-it--line-horizontally (- arg)))
 
+;;;###autoload
 (defun move-it-line-right (&optional arg)
   "Moves line at point |ARG| characters right (left if ARG is negative).
 Defaults to 1 character right."
@@ -253,6 +265,7 @@ Defaults to 1 character right."
 
 
 ;; Main commands (region + line combined)
+;;;###autoload
 (defun move-it-up (&optional arg)
   "If region is active, moves region or whole lines in region |ARG| lines up
 (down if ARG is negative). If region is not active, moves line at point
@@ -265,6 +278,7 @@ Defaults to 1 character right."
     (setq this-command #'move-it-line-up)
     (move-it-line-up arg)))
 
+;;;###autoload
 (defun move-it-down (&optional arg)
   "If region is active, moves region or whole lines in region |ARG| lines down
 (up if ARG is negative). If region is not active, moves line at point |ARG|
@@ -277,8 +291,9 @@ lines down (up if ARG is negative). Defaults to 1 line down."
     (setq this-command #'move-it-line-down)
     (move-it-line-down arg)))
 
+;;;###autoload
 (defun move-it-left (&optional arg)
-  "If region is active, moves region or whole  lines in region |ARG| characters
+  "If region is active, moves region or whole lines in region |ARG| characters
 left (right if ARG is negative). If region is not active, moves line
 at point |ARG| characters left (right if ARG is negative).
 Defaults to 1 character left."
@@ -290,6 +305,7 @@ Defaults to 1 character left."
     (setq this-command #'move-it-line-left)
     (move-it-line-left arg)))
 
+;;;###autoload
 (defun move-it-right (&optional arg)
   "If region is active, moves region or whole lines in region |ARG| characters
 right (left if ARG is negative). If region is not active, moves line
