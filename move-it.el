@@ -97,11 +97,6 @@ Any newline added here is removed again once BODY returns."
          (when (and ,added (eq (char-before (point-max)) ?\n))
            (save-excursion (goto-char (point-max)) (delete-char -1)))))))
 
-(defun move-it--point-at-end-p ()
-  "Return non-nil if point sits at the end of the region rather than its start."
-  (let ((m (mark t)))
-    (and m (< m (point)))))
-
 (defun move-it--reselect (beg end point-at-end)
   "Select BEG to END, putting point at END when POINT-AT-END is non-nil.
 Keeps the region active once the current command finishes."
@@ -124,8 +119,9 @@ position of point and mark."
       (setq-local move-it--region-start-column (save-excursion
                                                  (goto-char start)
                                                  (current-column))))
-    (let ((point-at-end (move-it--point-at-end-p))
+    (let ((point-at-end (= (point) end))
           (content (delete-and-extract-region start end)))
+      (goto-char start)
       (forward-line arg)
       (move-to-column move-it--region-start-column)
       (let ((beg (point)))
@@ -145,8 +141,9 @@ the buffer, so overshooting stops at the edge rather than signalling."
     (let* ((arg (if (< arg 0)
                     (max arg (- (point-min) start))
                   (min arg (- (point-max) end))))
-           (point-at-end (move-it--point-at-end-p))
+           (point-at-end (= (point) end))
            (content (delete-and-extract-region start end)))
+      (goto-char start)
       (forward-char arg)
       (let ((beg (point)))
         (save-excursion (insert content))
@@ -178,11 +175,12 @@ position of point and mark within the moved block."
     (when (and (< 0 arg) (not (move-it--line-below-p (1- block-end))))
       (user-error "End of region on last line of buffer, cannot move down"))
     (move-it--with-final-newline
-      (let ((point-at-end (move-it--point-at-end-p))
+      (let ((point-at-end (= (point) end))
             (start-offset (- start block-start))
             (end-offset (- block-end end))
             (content (delete-and-extract-region block-start block-end)))
         (set-marker block-end nil)
+        (goto-char block-start)
         (forward-line arg)
         (let ((beg (point)))
           (save-excursion (insert content))

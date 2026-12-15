@@ -189,6 +189,36 @@
     (move-it-region-down (region-beginning) (region-end) -1)
     (should (equal (move-it-test--contents) "aaXaa\nbbb\ncccc\n"))))
 
+(ert-deftest move-it-test-region-commands-use-start-and-end-not-point ()
+  "Regression: from Lisp, START and END decide the move, wherever point is."
+  (move-it-test--with-buffer "L1\nL2\nL3\nL4\nL5\n"
+    (move-it-test--goto 5 0)
+    (move-it-region-down 4 9 1)             ; "L2\nL3"
+    (should (equal (move-it-test--contents) "L1\nL4\nL2\nL3\nL5\n")))
+  (move-it-test--with-buffer "aaXa\nbbbb\ncccc\ndddd\n"
+    (move-it-test--goto 4 0)
+    (move-it-region-down 3 4 1)             ; "X"
+    (should (equal (move-it-test--contents) "aaa\nbbXbb\ncccc\ndddd\n")))
+  (move-it-test--with-buffer "abXcdef\n"
+    (goto-char (point-max))
+    (move-it-region-right 3 4 2)            ; "X"
+    (should (equal (move-it-test--contents) "abcdXef\n"))))
+
+(ert-deftest move-it-test-region-commands-orient-by-end-not-mark ()
+  "Regression: point ends after the moved text only if it was at END."
+  (move-it-test--with-buffer "aaXa\nbbbb\ncccc\ndddd\n"
+    (set-mark (point-min))
+    (move-it-test--goto 4 0)                ; point elsewhere, after the mark
+    (move-it-region-down 3 4 1)             ; "X"
+    (should (eq (char-after) ?X))
+    (should (= (mark) (1+ (point)))))
+  (move-it-test--with-buffer "aaXa\nbbbb\ncccc\ndddd\n"
+    (set-mark (point-max))
+    (goto-char 4)                           ; point at END, before the mark
+    (move-it-region-down 3 4 1)             ; "X"
+    (should (eq (char-before) ?X))
+    (should (= (mark) (1- (point))))))
+
 (ert-deftest move-it-test-region-start-column-not-maintained ()
   "With the option off, the region tracks the column it currently sits in."
   (let ((move-it-maintain-region-start-column nil))
