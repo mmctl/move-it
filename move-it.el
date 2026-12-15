@@ -156,16 +156,19 @@ position of point and mark within the moved block."
          (block-start (save-excursion
                         (goto-char start)
                         (line-beginning-position)))
-         ;; The marker advances over insertions at it, so a block running to
-         ;; the end of the buffer takes in the newline
-         ;; `move-it--with-final-newline' adds.
+         ;; A region ending at column 0 stops before that line, so do not pull
+         ;; the line into the block just because END touches it.  The marker
+         ;; advances over insertions at it, so a block running to the end of
+         ;; the buffer takes in the newline `move-it--with-final-newline' adds.
          (block-end (copy-marker (save-excursion
                                    (goto-char end)
-                                   (forward-line 1)
+                                   (unless (and (bolp) (> end start))
+                                     (forward-line 1))
                                    (point))
                                  t)))
-    ;; Test before touching the buffer, so a refused move leaves it
-    ;; unmodified.
+    ;; Test the block's own bounds, not the raw region: END may sit on a line
+    ;; the block does not contain.  Test before touching the buffer, so a
+    ;; refused move leaves it unmodified.
     (when (and (< arg 0) (not (move-it--line-above-p block-start)))
       (user-error "Start of region on first line of buffer, cannot move up"))
     (when (and (< 0 arg) (not (move-it--line-below-p (1- block-end))))

@@ -239,6 +239,34 @@
     (move-it-region-up (region-beginning) (region-end) 1)
     (should (equal (move-it-test--contents) "L1\nL3\nL4\nL2\n"))))
 
+(ert-deftest move-it-test-region-whole-lines-excludes-line-after-trailing-newline ()
+  "Regression: a region ending at column 0 does not drag that line along."
+  (move-it-test--with-buffer "L1\nL2\nL3\nL4\nL5\n"
+    (move-it-test--select 2 0 4 0)          ; selects "L2\nL3\n"
+    (move-it-region-down (region-beginning) (region-end) 1)
+    (should (equal (move-it-test--contents) "L1\nL4\nL2\nL3\nL5\n"))
+    (should (equal (buffer-substring-no-properties (region-beginning) (region-end))
+                   "L2\nL3\n"))))
+
+(ert-deftest move-it-test-region-whole-lines-up-excludes-line-after-trailing-newline ()
+  "Regression: moving up, a region ending at column 0 leaves that line behind."
+  (move-it-test--with-buffer "L1\nL2\nL3\nL4\nL5\n"
+    (move-it-test--select 2 0 4 0)          ; selects "L2\nL3\n"
+    (move-it-region-up (region-beginning) (region-end) 1)
+    (should (equal (move-it-test--contents) "L2\nL3\nL1\nL4\nL5\n"))
+    (should (equal (buffer-substring-no-properties (region-beginning) (region-end))
+                   "L2\nL3\n"))))
+
+(ert-deftest move-it-test-region-whole-lines-down-when-end-touches-last-line ()
+  "Regression: a block ending at column 0 of the last line can still move down."
+  (dolist (final '("" "\n"))
+    (move-it-test--with-buffer (concat "L1\nL2\nL3" final)
+      (move-it-test--select 1 0 3 0)        ; selects "L1\nL2\n"
+      (move-it-region-down (region-beginning) (region-end) 1)
+      (should (equal (move-it-test--contents) (concat "L3\nL1\nL2" final)))
+      (should (equal (buffer-substring-no-properties (region-beginning) (region-end))
+                     (concat "L1\nL2" final))))))
+
 (ert-deftest move-it-test-refused-move-leaves-buffer-untouched ()
   "Regression: a refused move must not modify the buffer, even temporarily."
   (dolist (contents '("L1\nL2\nL3" "L1\nL2\nL3\n"))
