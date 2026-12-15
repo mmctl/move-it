@@ -23,12 +23,25 @@
 ;; along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 ;;; Commentary:
-;; This package provides functionality for conveniently moving around text, akin
-;; to the `move-text' (https://github.com/emacsfodder/move-text) and
-;; `drag-stuff' (https://github.com/rejeep/drag-stuff.el) packages.
-;; Mostly implemented just for fun, and does not necessarily provide
-;; much novelty compared to the above-mentioned packages (besides perhaps
-;; some customization concerning the default behavior).
+;; Move the current line or region up, down, left, or right with a single
+;; keystroke.  Vertical moves carry text between lines.  Horizontal moves
+;; re-indent a line or a region spanning several, and shift a region within one
+;; line by characters, continuing onto the neighbouring line past either end.
+;; The region stays selected, so you can keep going.
+;;
+;; The main entry points are `move-it-up', `move-it-down', `move-it-left' and
+;; `move-it-right', which act on the region when one is active and on the line
+;; at point otherwise.  The `move-it-line-*' and `move-it-region-*' commands
+;; provide the two behaviors separately.
+;;
+;; This package is inspired by `move-text'
+;; (https://github.com/emacsfodder/move-text) and `drag-stuff'
+;; (https://github.com/rejeep/drag-stuff.el) and covers much of the same
+;; ground.  Where it puts its attention is multi-line regions: see
+;; `move-it-multi-line-region-whole-lines', for whether they travel up and down
+;; as whole lines or as a plain run of characters, and
+;; `move-it-maintain-region-start-column', for whether a region finds its way
+;; back to its original column after crossing lines too short to hold it.
 
 ;;; Code:
 
