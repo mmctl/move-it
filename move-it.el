@@ -224,17 +224,18 @@ Move |ARG| lines down, or up when ARG is negative."
         (save-excursion (insert line))
         (move-to-column col)))))
 
-(defun move-it--line-horizontally (&optional arg)
-  "Indent the line at point by ARG characters.
-Insert ARG spaces at the start of the line, or delete up to |ARG|
-characters of indentation when ARG is negative.  Point stays on the
-same character of text; at the beginning of the line it stays put."
-  (save-excursion
-    (unless (bolp)
-      (beginning-of-line))
-    (if (<= 0 arg)
-        (insert-char ?\s arg)
-      (delete-region (point) (+ (point) (min (abs arg) (current-indentation)))))))
+(defun move-it--line-horizontally (arg)
+  "Indent the line at point by ARG columns.
+Indent by |ARG| columns, or outdent when ARG is negative, never past
+column 0.  This uses `indent-rigidly' so that a single line and a block
+of lines move the same way, except that a blank line is left unchanged.
+Point stays on the same character of text; from inside the indentation
+it moves to the start of the text, and at the beginning of the line it
+stays put."
+  ;; `indent-rigidly' clears blank lines, which suits a block but would make
+  ;; indenting a single blank line delete its whitespace.
+  (unless (save-excursion (beginning-of-line) (looking-at-p "[ \t]*$"))
+    (indent-rigidly (line-beginning-position) (line-end-position) arg)))
 
 
 ;; Region-based commands
@@ -305,15 +306,15 @@ Move |ARG| lines down, or up when ARG is negative."
 
 ;;;###autoload
 (defun move-it-line-left (&optional arg)
-  "Outdent the line at point by ARG characters, 1 character by default.
-Outdent by |ARG| characters, or indent when ARG is negative."
+  "Outdent the line at point by ARG columns, 1 column by default.
+Outdent by |ARG| columns, or indent when ARG is negative."
   (interactive "p")
   (move-it--line-horizontally (- (or arg 1))))
 
 ;;;###autoload
 (defun move-it-line-right (&optional arg)
-  "Indent the line at point by ARG characters, 1 character by default.
-Indent by |ARG| characters, or outdent when ARG is negative."
+  "Indent the line at point by ARG columns, 1 column by default.
+Indent by |ARG| columns, or outdent when ARG is negative."
   (interactive "p")
   (move-it--line-horizontally (or arg 1)))
 
@@ -339,10 +340,10 @@ Move |ARG| lines down, or up when ARG is negative.  Defaults to 1 line."
 
 ;;;###autoload
 (defun move-it-left (&optional arg)
-  "Move the active region, or else the line at point, ARG characters left.
-A region spanning multiple lines is outdented by ARG columns instead.
-Move |ARG| characters left, or right when ARG is negative.  Defaults
-to 1 character."
+  "Move the active region, or else the line at point, ARG units left.
+A unit is a character for a region on one line and a column of
+indentation for a line or a region spanning multiple lines.  Move |ARG|
+units left, or right when ARG is negative.  Defaults to 1 unit."
   (interactive "p")
   (if (use-region-p)
       (move-it-region-left (region-beginning) (region-end) arg)
@@ -350,10 +351,10 @@ to 1 character."
 
 ;;;###autoload
 (defun move-it-right (&optional arg)
-  "Move the active region, or else the line at point, ARG characters right.
-A region spanning multiple lines is indented by ARG columns instead.
-Move |ARG| characters right, or left when ARG is negative.  Defaults
-to 1 character."
+  "Move the active region, or else the line at point, ARG units right.
+A unit is a character for a region on one line and a column of
+indentation for a line or a region spanning multiple lines.  Move |ARG|
+units right, or left when ARG is negative.  Defaults to 1 unit."
   (interactive "p")
   (if (use-region-p)
       (move-it-region-right (region-beginning) (region-end) arg)

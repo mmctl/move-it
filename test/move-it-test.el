@@ -137,10 +137,49 @@
     (move-it-line-left 10)
     (should (equal (move-it-test--contents) "body\n"))))
 
+(ert-deftest move-it-test-line-left-with-tab-indentation-keeps-content ()
+  "Regression: outdenting a tab-indented line must not delete content."
+  (move-it-test--with-buffer "\tcontent\n"
+    (setq-local indent-tabs-mode t)
+    (move-it-test--goto 1 8)
+    (move-it-line-left 4)
+    (should (equal (move-it-test--contents) "    content\n"))))
+
+(ert-deftest move-it-test-line-and-block-outdent-by-same-columns ()
+  "Regression: a single line and a block both outdent by ARG columns."
+  (move-it-test--with-buffer "\tfoo\n"
+    (setq-local indent-tabs-mode t)
+    (move-it-line-left 1)
+    (should (equal (move-it-test--contents) "       foo\n")))
+  (move-it-test--with-buffer "\tfoo\n\tbar\n"
+    (setq-local indent-tabs-mode t)
+    (move-it-test--select 1 1 2 1)
+    (move-it-region-left (region-beginning) (region-end) 1)
+    (should (equal (move-it-test--contents) "       foo\n       bar\n"))))
+
+(ert-deftest move-it-test-line-right-with-tab-indentation-moves-text ()
+  "Regression: indenting a tab-indented line must move its text."
+  (move-it-test--with-buffer "\tfoo\n"
+    (setq-local indent-tabs-mode t)
+    (move-it-line-right 1)
+    (back-to-indentation)
+    (should (= (current-column) 9))))
+
 (ert-deftest move-it-test-line-right-with-negative-arg-outdents ()
   (move-it-test--with-buffer "    body\n"
     (move-it-line-right -3)
     (should (equal (move-it-test--contents) " body\n"))))
+
+(ert-deftest move-it-test-line-horizontal-leaves-blank-line-unchanged ()
+  "Left and right on a blank line neither indent nor clear it."
+  (dolist (cmd '(move-it-line-right move-it-line-left))
+    (dolist (blank '("" "   " "\t"))
+      (let ((text (concat "a\n" blank "\nb\n")))
+        (move-it-test--with-buffer text
+          (move-it-test--goto 2 1)
+          (funcall cmd 2)
+          (should (equal (list cmd (move-it-test--contents))
+                         (list cmd text))))))))
 
 (ert-deftest move-it-test-line-horizontal-keeps-point-on-same-character ()
   (move-it-test--with-buffer "  body\n"
