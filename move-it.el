@@ -128,45 +128,43 @@ Keeps the region active once the current command finishes."
   (goto-char (if point-at-end end beg))
   (setq deactivate-mark nil))
 
-(defun move-it--region-vertically (start end &optional arg)
-  "Move the region between START and END by ARG lines, 1 line down by default.
+(defun move-it--region-vertically (start end arg)
+  "Move the region between START and END by ARG lines.
 Move |ARG| lines down, or up when ARG is negative.  Keep the relative
 position of point and mark."
-  (let ((arg (or arg 1)))
-    (when (and (< arg 0) (not (move-it--line-above-p start)))
-      (user-error "Start of region on first line of buffer, cannot move up"))
-    (when (and (< 0 arg) (not (move-it--line-below-p end)))
-      (user-error "End of region on last line of buffer, cannot move down"))
-    (unless (and move-it-maintain-region-start-column
-                 (memq last-command move-it--vertical-commands))
-      (setq-local move-it--region-start-column (save-excursion
-                                                 (goto-char start)
-                                                 (current-column))))
-    ;; The text is deleted before it is reinserted; if the insertion fails,
-    ;; roll the deletion back rather than lose the text.
-    (atomic-change-group
-      (let ((point-at-end (= (point) end))
-            (content (delete-and-extract-region start end)))
-        (goto-char start)
-        (forward-line arg)
-        ;; Overshooting lands on the empty line after a final newline;
-        ;; inserting there would add a line, so stay on the last real one.
-        (when (and (< 0 arg) (eobp) (bolp) (not (bobp)))
-          (forward-line -1))
-        (move-to-column move-it--region-start-column)
-        (let ((beg (point)))
-          (save-excursion (insert content))
-          (move-it--reselect beg (+ beg (length content)) point-at-end))))))
+  (when (and (< arg 0) (not (move-it--line-above-p start)))
+    (user-error "Start of region on first line of buffer, cannot move up"))
+  (when (and (< 0 arg) (not (move-it--line-below-p end)))
+    (user-error "End of region on last line of buffer, cannot move down"))
+  (unless (and move-it-maintain-region-start-column
+               (memq last-command move-it--vertical-commands))
+    (setq-local move-it--region-start-column (save-excursion
+                                               (goto-char start)
+                                               (current-column))))
+  ;; The text is deleted before it is reinserted; if the insertion fails, roll
+  ;; the deletion back rather than lose the text.
+  (atomic-change-group
+    (let ((point-at-end (= (point) end))
+          (content (delete-and-extract-region start end)))
+      (goto-char start)
+      (forward-line arg)
+      ;; Overshooting lands on the empty line after a final newline; inserting
+      ;; there would add a line, so stay on the last real one.
+      (when (and (< 0 arg) (eobp) (bolp) (not (bobp)))
+        (forward-line -1))
+      (move-to-column move-it--region-start-column)
+      (let ((beg (point)))
+        (save-excursion (insert content))
+        (move-it--reselect beg (+ beg (length content)) point-at-end)))))
 
-(defun move-it--region-horizontally (start end &optional arg)
-  "Move the region between START and END by ARG characters, 1 right by default.
+(defun move-it--region-horizontally (start end arg)
+  "Move the region between START and END by ARG characters.
 Move |ARG| characters right, or left when ARG is negative.  Keep the
 relative position of point and mark.  START and END are on one line,
 and the region stays on it: ARG is clamped to the room left before the
 start or end of the line, so overshooting stops there rather than
 signalling."
-  (let ((arg (or arg 1))
-        (bol (save-excursion (goto-char start) (line-beginning-position)))
+  (let ((bol (save-excursion (goto-char start) (line-beginning-position)))
         (eol (save-excursion (goto-char end) (line-end-position))))
     (when (and (< arg 0) (= start bol))
       (user-error "Start of region at beginning of line, cannot move left"))
@@ -184,14 +182,13 @@ signalling."
           (save-excursion (insert content))
           (move-it--reselect beg (+ beg (length content)) point-at-end))))))
 
-(defun move-it--wholeline-region-vertically (start end &optional arg)
-  "Move the lines spanned by START and END by ARG lines, 1 line down by default.
+(defun move-it--wholeline-region-vertically (start end arg)
+  "Move the lines spanned by START and END by ARG lines.
 Move |ARG| lines down, or up when ARG is negative.  Keep the relative
 position of point and mark within the moved block."
-  (let* ((arg (or arg 1))
-         ;; `forward-line' ignores fields, so line bounds must too, or a
-         ;; prompt is cut off the line that carries it.
-         (inhibit-field-text-motion t)
+  ;; `forward-line' ignores fields, so line bounds must too, or a prompt is
+  ;; cut off the line that carries it.
+  (let* ((inhibit-field-text-motion t)
          (block-start (save-excursion
                         (goto-char start)
                         (line-beginning-position)))
@@ -229,23 +226,22 @@ position of point and mark within the moved block."
                                (+ beg (length content) (- end-offset))
                                point-at-end)))))))
 
-(defun move-it--wholeline-region-horizontally (start end &optional arg)
-  "Indent the lines spanned by START and END by ARG columns, 1 by default.
+(defun move-it--wholeline-region-horizontally (start end arg)
+  "Indent the lines spanned by START and END by ARG columns.
 Indent by |ARG| columns, or outdent when ARG is negative.  This is mostly
 equivalent to `indent-rigidly', which see, but includes all lines with
 content in the region, not only those that start in it."
   (let ((start (save-excursion
                  (goto-char start)
                  (line-beginning-position))))
-    (indent-rigidly start end (or arg 1))
+    (indent-rigidly start end arg)
     (setq deactivate-mark nil)))
 
-(defun move-it--line-vertically (&optional arg)
-  "Move the line at point by ARG lines, 1 line down by default.
+(defun move-it--line-vertically (arg)
+  "Move the line at point by ARG lines.
 Move |ARG| lines down, or up when ARG is negative."
-  (let ((arg (or arg 1))
-        ;; As in `move-it--wholeline-region-vertically'.
-        (inhibit-field-text-motion t))
+  ;; As in `move-it--wholeline-region-vertically'.
+  (let ((inhibit-field-text-motion t))
     ;; See `move-it--line-below-p': the empty line a final newline leaves is
     ;; not a line of the buffer.
     (when (and (eobp) (bolp) (not (bobp)))
