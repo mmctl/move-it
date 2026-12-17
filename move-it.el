@@ -103,6 +103,14 @@ does not count, since moving onto it only adds a blank line."
     (and (zerop (forward-line 1))
          (not (eobp)))))
 
+(defun move-it--one-line-p (start end)
+  "Return non-nil if START and END, in that order, are on the same line."
+  ;; Unlike comparing `line-number-at-pos', this does not count lines from
+  ;; the start of the buffer.
+  (save-excursion
+    (goto-char start)
+    (not (search-forward "\n" end t))))
+
 (defmacro move-it--with-final-newline (&rest body)
   "Evaluate BODY with the buffer temporarily ending in a newline.
 Line and block moves assume every line is newline-terminated;
@@ -292,7 +300,7 @@ multiple lines moves as a block of whole lines."
         (end (max start end))
         (arg (- (or arg 1))))
     (if (or (not move-it-multi-line-region-whole-lines)
-            (= (line-number-at-pos start) (line-number-at-pos end)))
+            (move-it--one-line-p start end))
         (move-it--region-vertically start end arg)
       (move-it--wholeline-region-vertically start end arg))))
 
@@ -307,7 +315,7 @@ multiple lines moves as a block of whole lines."
         (end (max start end))
         (arg (or arg 1)))
     (if (or (not move-it-multi-line-region-whole-lines)
-            (= (line-number-at-pos start) (line-number-at-pos end)))
+            (move-it--one-line-p start end))
         (move-it--region-vertically start end arg)
       (move-it--wholeline-region-vertically start end arg))))
 
@@ -321,7 +329,7 @@ outdented by ARG columns as a block of whole lines instead."
   (let ((start (min start end))
         (end (max start end))
         (arg (- (or arg 1))))
-    (if (= (line-number-at-pos start) (line-number-at-pos end))
+    (if (move-it--one-line-p start end)
         (move-it--region-horizontally start end arg)
       (move-it--wholeline-region-horizontally start end arg))))
 
@@ -335,7 +343,7 @@ indented by ARG columns as a block of whole lines instead."
   (let ((start (min start end))
         (end (max start end))
         (arg (or arg 1)))
-    (if (= (line-number-at-pos start) (line-number-at-pos end))
+    (if (move-it--one-line-p start end)
         (move-it--region-horizontally start end arg)
       (move-it--wholeline-region-horizontally start end arg))))
 
