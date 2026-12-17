@@ -42,8 +42,9 @@
 (defmacro move-it-test--with-keys (contents &rest body)
   "Evaluate BODY in a displayed buffer holding CONTENTS, with keys bound.
 <f5> to <f8> run `move-it-up', `move-it-down', `move-it-left' and
-`move-it-right', so `move-it-test--press' drives them through the
-command loop, which sets `last-command' and acts on the variable
+`move-it-right', <f9> runs `move-it-region-down' and <f12> runs
+`ignore', so `move-it-test--press' drives them through the command
+loop, which sets `last-command' and acts on the variable
 `deactivate-mark'."
   (declare (indent 1) (debug (form body)))
   ;; The command loop sets these globally; bind them so a test's key presses
@@ -59,6 +60,8 @@ command loop, which sets `last-command' and acts on the variable
                         (define-key map (kbd "<f6>") #'move-it-down)
                         (define-key map (kbd "<f7>") #'move-it-left)
                         (define-key map (kbd "<f8>") #'move-it-right)
+                        (define-key map (kbd "<f9>") #'move-it-region-down)
+                        (define-key map (kbd "<f12>") #'ignore)
                         map))
        ,@body)))
 
@@ -274,6 +277,18 @@ inserted right after it."
     (should (equal (buffer-substring-no-properties (region-beginning) (region-end))
                    "XX"))))
 
+(ert-deftest move-it-test-region-up-on-first-line-errors ()
+  (dolist (whole-lines '(t nil))
+    (let ((move-it-multi-line-region-whole-lines whole-lines))
+      (dolist (lines '((1 1 1 2) (1 1 2 1)))  ; one line, then two lines
+        (move-it-test--with-buffer "aXa\nbbb\nccc\n"
+          (apply #'move-it-test--select lines)
+          (set-buffer-modified-p nil)
+          (should-error (move-it-region-up (region-beginning) (region-end) 1)
+                        :type 'user-error)
+          (should (equal (move-it-test--contents) "aXa\nbbb\nccc\n"))
+          (should-not (buffer-modified-p)))))))
+
 (ert-deftest move-it-test-region-vertical-preserves-point-mark-order ()
   (move-it-test--with-buffer "aaaaaaa\nbbbXXbbb\nccccccc\n"
     (move-it-test--select 2 5 2 3)          ; point before mark
@@ -283,25 +298,23 @@ inserted right after it."
 (ert-deftest move-it-test-region-start-column-maintained ()
   "With the option on, the original column survives a short intermediate line."
   (let ((move-it-maintain-region-start-column t))
-    (move-it-test--with-buffer "aaaaaaaaa\nbbbXXbbbb\nc\nddddddddd\n"
-      (move-it-test--select 2 3 2 5)
-      (move-it-region-down (region-beginning) (region-end) 1)
-      (let ((last-command 'move-it-region-down))
-        (move-it-region-down (region-beginning) (region-end) 1))
-      (should (equal (move-it-test--contents)
-                     "aaaaaaaaa\nbbbbbbb\nc\ndddXXdddddd\n")))))
+    (dolist (keys '("<f9> <f9>"             ; `move-it-region-down'
+                    "<f6> <f6>"             ; `move-it-down'
+                    "<f6> <f5> <f6> <f6>")) ; down, up, down, down
+      (move-it-test--with-keys "aaaaaaaaa\nbbbXXbbbb\nc\nddddddddd\neeeeeeeee\n"
+        (move-it-test--select 2 3 2 5)
+        (move-it-test--press keys)
+        (should (equal (list keys (move-it-test--contents))
+                       (list keys "aaaaaaaaa\nbbbbbbb\nc\ndddXXdddddd\neeeeeeeee\n")))))))
 
-(ert-deftest move-it-test-region-start-column-maintained-through-move-it-down ()
-  "The chain continues when the previous command was `move-it-down' itself."
+(ert-deftest move-it-test-region-start-column-chain-ends-with-other-command ()
+  "Any other command in between starts a new chain at the current column."
   (let ((move-it-maintain-region-start-column t))
-    (move-it-test--with-buffer "aaaaaaaaa\nbbbXXbbbb\nc\nddddddddd\n"
+    (move-it-test--with-keys "aaaaaaaaa\nbbbXXbbbb\nc\nddddddddd\n"
       (move-it-test--select 2 3 2 5)
-      (let ((last-command 'set-mark-command))
-        (move-it-down))
-      (let ((last-command 'move-it-down))
-        (move-it-down))
+      (move-it-test--press "<f6> <f12> <f6>")
       (should (equal (move-it-test--contents)
-                     "aaaaaaaaa\nbbbbbbb\nc\ndddXXdddddd\n")))))
+                     "aaaaaaaaa\nbbbbbbb\nc\ndXXdddddddd\n")))))
 
 (ert-deftest move-it-test-region-down-with-negative-arg-moves-up ()
   (move-it-test--with-buffer "aaaa\nbbXb\ncccc\n"
@@ -362,11 +375,9 @@ inserted right after it."
 (ert-deftest move-it-test-region-start-column-not-maintained ()
   "With the option off, the region tracks the column it currently sits in."
   (let ((move-it-maintain-region-start-column nil))
-    (move-it-test--with-buffer "aaaaaaaaa\nbbbXXbbbb\nc\nddddddddd\n"
+    (move-it-test--with-keys "aaaaaaaaa\nbbbXXbbbb\nc\nddddddddd\n"
       (move-it-test--select 2 3 2 5)
-      (move-it-region-down (region-beginning) (region-end) 1)
-      (let ((last-command 'move-it-region-down))
-        (move-it-region-down (region-beginning) (region-end) 1))
+      (move-it-test--press "<f6> <f6>")
       (should (equal (move-it-test--contents)
                      "aaaaaaaaa\nbbbbbbb\nc\ndXXdddddddd\n")))))
 
@@ -506,6 +517,20 @@ inserted right after it."
     (move-it-region-left (region-beginning) (region-end) 5)
     (should (equal (move-it-test--contents) "abcdefXY"))))
 
+(ert-deftest move-it-test-region-horizontal-preserves-point-mark-order ()
+  (move-it-test--with-buffer "abXYcd\n"
+    (move-it-test--select 1 4 1 2)          ; point before mark
+    (move-it-region-right (region-beginning) (region-end) 1)
+    (should (equal (move-it-test--contents) "abcXYd\n"))
+    (should (eq (char-after) ?X))
+    (should (= (mark) (+ (point) 2))))
+  (move-it-test--with-buffer "abXYcd\n"
+    (move-it-test--select 1 2 1 4)          ; point after mark
+    (move-it-region-left (region-beginning) (region-end) 1)
+    (should (equal (move-it-test--contents) "aXYbcd\n"))
+    (should (eq (char-before) ?Y))
+    (should (= (mark) (- (point) 2)))))
+
 (ert-deftest move-it-test-region-left-at-buffer-start-errors ()
   (move-it-test--with-buffer "abcdef\n"
     (move-it-test--select 1 0 1 3)
@@ -610,6 +635,37 @@ inserted right after it."
     (move-it-test--select 2 1 3 1)
     (move-it-down 1)
     (should (equal (move-it-test--contents) "L1\nL4\nL2\nL3\n"))))
+
+(ert-deftest move-it-test-region-stays-active-through-command-loop ()
+  "Every kind of region move leaves the region active for the next press."
+  (dolist (case '(("aaaa\nbXXb\ncccc\n" (2 1 2 3) "<f6>" "XX")      ; one line, down
+                  ("aXXbc\n" (1 1 1 3) "<f8>" "XX")                ; one line, right
+                  ("L1\nL2\nL3\nL4\n" (1 0 2 2) "<f6>" "L1\nL2")   ; block, down
+                  ("  a\n  b\n" (1 2 2 3) "<f7>" "a\n b")))        ; block, left
+    (move-it-test--with-keys (nth 0 case)
+      (apply #'move-it-test--select (nth 1 case))
+      (move-it-test--press (nth 2 case))
+      (should (equal (list case (region-active-p)
+                           (buffer-substring-no-properties (region-beginning)
+                                                           (region-end)))
+                     (list case t (nth 3 case)))))))
+
+(ert-deftest move-it-test-one-undo-restores-a-move ()
+  (dolist (case '(("one\ntwo\nthree\n" nil "<f6>")
+                  ("L1\nL2\nL3\nL4\n" (1 0 2 1) "<f6>")
+                  ("aaXa\nbbbb\n" (1 2 1 3) "<f6>")
+                  ("aXbc\n" (1 1 1 2) "<f8>")
+                  ("one\ntwo\nthree" nil "<f6>")))
+    (move-it-test--with-keys (nth 0 case)
+      (buffer-enable-undo)
+      (move-it-test--goto 1 0)
+      (when (nth 1 case) (apply #'move-it-test--select (nth 1 case)))
+      (move-it-test--press (nth 2 case))
+      (should-not (equal (move-it-test--contents) (nth 0 case)))
+      (deactivate-mark)                     ; else undo acts in the region
+      (move-it-test--press "C-/")
+      (should (equal (list case (move-it-test--contents))
+                     (list case (nth 0 case)))))))
 
 (ert-deftest move-it-test-combined-does-not-rewrite-this-command ()
   "`this-command' keeps naming the command actually invoked.
