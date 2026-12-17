@@ -115,7 +115,10 @@ Any newline added here is removed again once BODY returns."
                         (save-excursion (goto-char (point-max)) (insert "\n") t))))
        (unwind-protect (progn ,@body)
          (when (and ,added (eq (char-before (point-max)) ?\n))
-           (save-excursion (goto-char (point-max)) (delete-char -1)))))))
+           ;; Deleting sets `deactivate-mark', which would undo BODY keeping
+           ;; the moved region active.
+           (let (deactivate-mark)
+             (save-excursion (goto-char (point-max)) (delete-char -1))))))))
 
 (defun move-it--reselect (beg end point-at-end)
   "Select BEG to END, putting point at END when POINT-AT-END is non-nil.

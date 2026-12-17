@@ -39,6 +39,33 @@
      (goto-char (point-min))
      ,@body))
 
+(defmacro move-it-test--with-keys (contents &rest body)
+  "Evaluate BODY in a displayed buffer holding CONTENTS, with keys bound.
+<f5> to <f8> run `move-it-up', `move-it-down', `move-it-left' and
+`move-it-right', so `move-it-test--press' drives them through the
+command loop, which sets `last-command' and acts on the variable
+`deactivate-mark'."
+  (declare (indent 1) (debug (form body)))
+  ;; The command loop sets these globally; bind them so a test's key presses
+  ;; cannot leak into later tests, e.g. as a start-column chain.
+  `(let ((last-command nil)
+         (real-last-command nil)
+         (last-repeatable-command nil)
+         (this-command nil))
+     (move-it-test--with-buffer ,contents
+       (switch-to-buffer (current-buffer))
+       (use-local-map (let ((map (make-sparse-keymap)))
+                        (define-key map (kbd "<f5>") #'move-it-up)
+                        (define-key map (kbd "<f6>") #'move-it-down)
+                        (define-key map (kbd "<f7>") #'move-it-left)
+                        (define-key map (kbd "<f8>") #'move-it-right)
+                        map))
+       ,@body)))
+
+(defun move-it-test--press (keys)
+  "Run KEYS, a string in `kbd' syntax, through the command loop."
+  (execute-kbd-macro (kbd keys)))
+
 
 ;;; Defaults
 
@@ -462,6 +489,15 @@
     (should (equal (move-it-test--contents) "abc\nXdef\n"))
     (should (equal (buffer-substring-no-properties (region-beginning) (region-end))
                    "X"))))
+
+(ert-deftest move-it-test-block-stays-active-without-final-newline ()
+  "Regression: removing the temporary final newline deactivated the region."
+  (move-it-test--with-keys "L1\nL2\nL3\nL4\nL5"
+    (move-it-test--select 2 0 3 1)          ; lines "L2" and "L3"
+    (move-it-test--press "<f6>")
+    (should (region-active-p))
+    (move-it-test--press "<f6>")
+    (should (equal (move-it-test--contents) "L1\nL4\nL5\nL2\nL3"))))
 
 (ert-deftest move-it-test-region-whole-lines-left-outdents-and-stays-active ()
   (move-it-test--with-buffer "    a\n    b\nc\n"
