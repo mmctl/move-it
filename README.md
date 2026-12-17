@@ -2,9 +2,9 @@
 
 Move the current line or region up, down, left, or right with a single
 keystroke. Vertical moves carry text between lines. Horizontal moves re-indent a
-line or a region spanning several, and shift a region within one line by
-characters, continuing onto the neighbouring line past either end. The region
-stays selected, so you can keep going.
+line or a region spanning several, and shift a region within its line by
+characters, stopping at either end. The region stays selected, so you can keep
+going.
 
 move-it is inspired by [move-text](https://github.com/emacsfodder/move-text) and
 [drag-stuff](https://github.com/rejeep/drag-stuff.el) and covers much of the

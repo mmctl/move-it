@@ -431,6 +431,38 @@
     (should-error (move-it-region-left (region-beginning) (region-end) 1)
                   :type 'user-error)))
 
+(ert-deftest move-it-test-region-right-at-line-end-errors ()
+  "A single-line region does not continue onto the next line."
+  (move-it-test--with-buffer "abcX\ndef\n"
+    (move-it-test--select 1 3 1 4)          ; "X"
+    (should-error (move-it-region-right (region-beginning) (region-end) 1)
+                  :type 'user-error)
+    (should (equal (move-it-test--contents) "abcX\ndef\n"))))
+
+(ert-deftest move-it-test-region-left-at-line-start-errors ()
+  "A single-line region does not continue onto the previous line."
+  (move-it-test--with-buffer "abc\nXdef\n"
+    (move-it-test--select 2 0 2 1)          ; "X"
+    (should-error (move-it-region-left (region-beginning) (region-end) 1)
+                  :type 'user-error)
+    (should (equal (move-it-test--contents) "abc\nXdef\n"))))
+
+(ert-deftest move-it-test-region-right-clamps-at-line-end ()
+  (move-it-test--with-buffer "aXbc\ndef\n"
+    (move-it-test--select 1 1 1 2)          ; "X"
+    (move-it-region-right (region-beginning) (region-end) 5)
+    (should (equal (move-it-test--contents) "abcX\ndef\n"))
+    (should (equal (buffer-substring-no-properties (region-beginning) (region-end))
+                   "X"))))
+
+(ert-deftest move-it-test-region-left-clamps-at-line-start ()
+  (move-it-test--with-buffer "abc\ndeXf\n"
+    (move-it-test--select 2 2 2 3)          ; "X"
+    (move-it-region-left (region-beginning) (region-end) 5)
+    (should (equal (move-it-test--contents) "abc\nXdef\n"))
+    (should (equal (buffer-substring-no-properties (region-beginning) (region-end))
+                   "X"))))
+
 (ert-deftest move-it-test-region-whole-lines-left-outdents-and-stays-active ()
   (move-it-test--with-buffer "    a\n    b\nc\n"
     (move-it-test--select 1 4 2 5)

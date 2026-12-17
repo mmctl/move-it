@@ -25,9 +25,9 @@
 ;;; Commentary:
 ;; Move the current line or region up, down, left, or right with a single
 ;; keystroke.  Vertical moves carry text between lines.  Horizontal moves
-;; re-indent a line or a region spanning several, and shift a region within one
-;; line by characters, continuing onto the neighbouring line past either end.
-;; The region stays selected, so you can keep going.
+;; re-indent a line or a region spanning several, and shift a region within its
+;; line by characters, stopping at either end.  The region stays selected, so
+;; you can keep going.
 ;;
 ;; The main entry points are `move-it-up', `move-it-down', `move-it-left' and
 ;; `move-it-right', which act on the region when one is active and on the line
@@ -155,16 +155,20 @@ position of point and mark."
 (defun move-it--region-horizontally (start end &optional arg)
   "Move the region between START and END by ARG characters, 1 right by default.
 Move |ARG| characters right, or left when ARG is negative.  Keep the
-relative position of point and mark.  ARG is clamped to the room left in
-the buffer, so overshooting stops at the edge rather than signalling."
-  (let ((arg (or arg 1)))
-    (when (and (< arg 0) (= start (point-min)))
-      (user-error "Start of region at beginning of buffer, cannot move left"))
-    (when (and (< 0 arg) (= end (point-max)))
-      (user-error "End of region at end of buffer, cannot move right"))
+relative position of point and mark.  START and END are on one line,
+and the region stays on it: ARG is clamped to the room left before the
+start or end of the line, so overshooting stops there rather than
+signalling."
+  (let ((arg (or arg 1))
+        (bol (save-excursion (goto-char start) (line-beginning-position)))
+        (eol (save-excursion (goto-char end) (line-end-position))))
+    (when (and (< arg 0) (= start bol))
+      (user-error "Start of region at beginning of line, cannot move left"))
+    (when (and (< 0 arg) (= end eol))
+      (user-error "End of region at end of line, cannot move right"))
     (let* ((arg (if (< arg 0)
-                    (max arg (- (point-min) start))
-                  (min arg (- (point-max) end))))
+                    (max arg (- bol start))
+                  (min arg (- eol end))))
            (point-at-end (= (point) end))
            (content (delete-and-extract-region start end)))
       (goto-char start)
@@ -284,9 +288,9 @@ multiple lines moves as a block of whole lines."
 ;;;###autoload
 (defun move-it-region-left (start end &optional arg)
   "Move the region between START and END ARG characters left, 1 by default.
-Move |ARG| characters left, or right when ARG is negative.  A region
-spanning multiple lines is outdented by ARG columns as a block of whole
-lines instead."
+Move |ARG| characters left, or right when ARG is negative, stopping at
+the start or end of the line.  A region spanning multiple lines is
+outdented by ARG columns as a block of whole lines instead."
   (interactive "r\np")
   (let ((arg (- (or arg 1))))
     (if (= (line-number-at-pos start) (line-number-at-pos end))
@@ -296,9 +300,9 @@ lines instead."
 ;;;###autoload
 (defun move-it-region-right (start end &optional arg)
   "Move the region between START and END ARG characters right, 1 by default.
-Move |ARG| characters right, or left when ARG is negative.  A region
-spanning multiple lines is indented by ARG columns as a block of whole
-lines instead."
+Move |ARG| characters right, or left when ARG is negative, stopping at
+the start or end of the line.  A region spanning multiple lines is
+indented by ARG columns as a block of whole lines instead."
   (interactive "r\np")
   (let ((arg (or arg 1)))
     (if (= (line-number-at-pos start) (line-number-at-pos end))
