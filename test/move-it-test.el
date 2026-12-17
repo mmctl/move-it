@@ -332,6 +332,18 @@ inserted right after it."
     (move-it-region-right 3 4 2)            ; "X"
     (should (equal (move-it-test--contents) "abcdXef\n"))))
 
+(ert-deftest move-it-test-region-commands-accept-start-after-end ()
+  "Regression: from Lisp, START and END may come in either order."
+  (move-it-test--with-buffer "abXYcdef"
+    (move-it-region-right 5 3 1)            ; "XY"
+    (should (equal (move-it-test--contents) "abcXYdef")))
+  (move-it-test--with-buffer "abXYcdef\n12345678\n"
+    (move-it-region-down 5 3 1)             ; "XY"
+    (should (equal (move-it-test--contents) "abcdef\n12XY345678\n")))
+  (move-it-test--with-buffer "L1\nL2\nL3\nL4\n"
+    (move-it-region-down 9 4 1)             ; lines "L2" and "L3"
+    (should (equal (move-it-test--contents) "L1\nL4\nL2\nL3\n"))))
+
 (ert-deftest move-it-test-region-commands-orient-by-end-not-mark ()
   "Regression: point ends after the moved text only if it was at END."
   (move-it-test--with-buffer "aaXa\nbbbb\ncccc\ndddd\n"

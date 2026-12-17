@@ -288,7 +288,9 @@ Move |ARG| lines up, or down when ARG is negative.  When
 `move-it-multi-line-region-whole-lines' is non-nil, a region spanning
 multiple lines moves as a block of whole lines."
   (interactive "r\np")
-  (let ((arg (- (or arg 1))))
+  (let ((start (min start end))
+        (end (max start end))
+        (arg (- (or arg 1))))
     (if (or (not move-it-multi-line-region-whole-lines)
             (= (line-number-at-pos start) (line-number-at-pos end)))
         (move-it--region-vertically start end arg)
@@ -301,7 +303,9 @@ Move |ARG| lines down, or up when ARG is negative.  When
 `move-it-multi-line-region-whole-lines' is non-nil, a region spanning
 multiple lines moves as a block of whole lines."
   (interactive "r\np")
-  (let ((arg (or arg 1)))
+  (let ((start (min start end))
+        (end (max start end))
+        (arg (or arg 1)))
     (if (or (not move-it-multi-line-region-whole-lines)
             (= (line-number-at-pos start) (line-number-at-pos end)))
         (move-it--region-vertically start end arg)
@@ -314,7 +318,9 @@ Move |ARG| characters left, or right when ARG is negative, stopping at
 the start or end of the line.  A region spanning multiple lines is
 outdented by ARG columns as a block of whole lines instead."
   (interactive "r\np")
-  (let ((arg (- (or arg 1))))
+  (let ((start (min start end))
+        (end (max start end))
+        (arg (- (or arg 1))))
     (if (= (line-number-at-pos start) (line-number-at-pos end))
         (move-it--region-horizontally start end arg)
       (move-it--wholeline-region-horizontally start end arg))))
@@ -326,7 +332,9 @@ Move |ARG| characters right, or left when ARG is negative, stopping at
 the start or end of the line.  A region spanning multiple lines is
 indented by ARG columns as a block of whole lines instead."
   (interactive "r\np")
-  (let ((arg (or arg 1)))
+  (let ((start (min start end))
+        (end (max start end))
+        (arg (or arg 1)))
     (if (= (line-number-at-pos start) (line-number-at-pos end))
         (move-it--region-horizontally start end arg)
       (move-it--wholeline-region-horizontally start end arg))))
