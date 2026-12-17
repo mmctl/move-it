@@ -62,6 +62,17 @@ command loop, which sets `last-command' and acts on the variable
                         map))
        ,@body)))
 
+(defmacro move-it-test--with-read-only (before read-only after &rest body)
+  "Evaluate BODY in a buffer holding BEFORE, READ-ONLY and AFTER.
+READ-ONLY carries a `read-only' text property, so nothing can be
+inserted right after it."
+  (declare (indent 3) (debug (form form form body)))
+  `(move-it-test--with-buffer ""
+     (let ((inhibit-read-only t))
+       (insert ,before (propertize ,read-only 'read-only t) ,after))
+     (goto-char (point-min))
+     ,@body))
+
 (defun move-it-test--press (keys)
   "Run KEYS, a string in `kbd' syntax, through the command loop."
   (execute-kbd-macro (kbd keys)))
@@ -489,6 +500,29 @@ command loop, which sets `last-command' and acts on the variable
     (should (equal (move-it-test--contents) "abc\nXdef\n"))
     (should (equal (buffer-substring-no-properties (region-beginning) (region-end))
                    "X"))))
+
+(ert-deftest move-it-test-failed-reinsert-loses-nothing ()
+  "Regression: a move whose text cannot be reinserted leaves the buffer intact."
+  (move-it-test--with-read-only "" "one\n" "two\nthrXXee\n"
+    (move-it-test--select 3 3 3 5)          ; "XX", to land after "one"
+    (should-error (move-it-region-up (region-beginning) (region-end) 2)
+                  :type 'text-read-only)
+    (should (equal (move-it-test--contents) "one\ntwo\nthrXXee\n")))
+  (move-it-test--with-read-only "" "ab" "cXd\n"
+    (move-it-test--select 1 3 1 4)          ; "X", to land inside "ab"
+    (should-error (move-it-region-left (region-beginning) (region-end) 2)
+                  :type 'text-read-only)
+    (should (equal (move-it-test--contents) "abcXd\n")))
+  (dolist (final '("" "\n"))
+    (move-it-test--with-read-only "a\nb\n" "X\n" (concat "c" final)
+      (move-it-test--select 1 0 2 1)        ; lines "a" and "b", to land after "X"
+      (should-error (move-it-region-down (region-beginning) (region-end) 1)
+                    :type 'text-read-only)
+      (should (equal (move-it-test--contents) (concat "a\nb\nX\nc" final))))
+    (move-it-test--with-read-only "one\n" "X\n" (concat "three" final)
+      (should-error (move-it-line-down 1)   ; "one", to land after "X"
+                    :type 'text-read-only)
+      (should (equal (move-it-test--contents) (concat "one\nX\nthree" final))))))
 
 (ert-deftest move-it-test-block-stays-active-without-final-newline ()
   "Regression: removing the temporary final newline deactivated the region."
