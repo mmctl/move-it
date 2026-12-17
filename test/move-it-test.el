@@ -130,6 +130,16 @@ inserted right after it."
     (move-it-test--goto 1 0)
     (should-error (move-it-line-up) :type 'user-error)))
 
+(ert-deftest move-it-test-line-up-after-final-newline-errors ()
+  "Regression: the empty line after a final newline is not a line to move."
+  (move-it-test--with-buffer "a\nb\n"
+    (goto-char (point-max))
+    (set-buffer-modified-p nil)
+    (should-error (move-it-line-up 1) :type 'user-error)
+    (should (equal (move-it-test--contents) "a\nb\n"))
+    (should (= (point) (point-max)))
+    (should-not (buffer-modified-p))))
+
 (ert-deftest move-it-test-line-down-on-last-line-errors ()
   (move-it-test--with-buffer "one\ntwo\n"
     (move-it-test--goto 2 0)

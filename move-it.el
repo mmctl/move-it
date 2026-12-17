@@ -246,6 +246,10 @@ Move |ARG| lines down, or up when ARG is negative."
   (let ((arg (or arg 1))
         ;; As in `move-it--wholeline-region-vertically'.
         (inhibit-field-text-motion t))
+    ;; See `move-it--line-below-p': the empty line a final newline leaves is
+    ;; not a line of the buffer.
+    (when (and (eobp) (bolp) (not (bobp)))
+      (user-error "After the last line of buffer, no line to move"))
     (when (and (< arg 0) (not (move-it--line-above-p (point))))
       (user-error "On first line of buffer, cannot move up"))
     (when (and (< 0 arg) (not (move-it--line-below-p (point))))
