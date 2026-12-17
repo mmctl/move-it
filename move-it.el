@@ -78,7 +78,10 @@ block of whole lines."
 ;; Internals
 (defvar-local move-it--region-start-column 0
   "Column the region occupied at the start of a chain of vertical moves.
-Only consulted when `move-it-maintain-region-start-column' is non-nil.")
+`move-it--region-vertically', which moves a region as characters,
+recomputes this column unless `move-it-maintain-region-start-column' is
+non-nil and the previous command is in `move-it--vertical-commands',
+and then moves the region to it.  Moves of whole lines do not use it.")
 
 (defconst move-it--vertical-commands
   '(move-it-up move-it-down move-it-region-up move-it-region-down)
