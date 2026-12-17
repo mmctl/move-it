@@ -58,6 +58,9 @@ return 1 ── C-u 4 M-<right> ──▶        return 1
 A prefix argument says how far to go, and a negative one flips the direction:
 `C-u 3 M-<down>` moves three lines down, `C-u -3 M-<down>` moves three lines up.
 
+Lines hidden by folding still count as lines: moving a line down past a folded
+outline heading puts it inside the fold, where it is hidden too.
+
 ### With a region
 
 In the examples below the selected region is shown in `⟦brackets⟧`.
