@@ -95,6 +95,27 @@ inserted right after it."
       (funcall (car case))
       (should (equal (move-it-test--contents) (cdr case))))))
 
+(ert-deftest move-it-test-zero-arg-leaves-buffer-unmodified ()
+  "Regression: ARG 0 moved nothing but still rewrote the text."
+  (dolist (cmd '(move-it-line-up move-it-line-down
+                 move-it-line-left move-it-line-right))
+    (move-it-test--with-buffer "\tone\ntwo\n"
+      (setq-local indent-tabs-mode nil)
+      (set-buffer-modified-p nil)
+      (funcall cmd 0)
+      (should (equal (list cmd (move-it-test--contents) (buffer-modified-p))
+                     (list cmd "\tone\ntwo\n" nil)))))
+  (dolist (cmd '(move-it-region-up move-it-region-down
+                 move-it-region-left move-it-region-right))
+    (dolist (lines '((2 1 2 2) (1 8 2 1)))  ; within line 2, then lines 1-2
+      (move-it-test--with-buffer "\tone\ntwo\nthree\n"
+        (setq-local indent-tabs-mode nil)
+        (apply #'move-it-test--select lines)
+        (set-buffer-modified-p nil)
+        (funcall cmd (region-beginning) (region-end) 0)
+        (should (equal (list cmd lines (move-it-test--contents) (buffer-modified-p))
+                       (list cmd lines "\tone\ntwo\nthree\n" nil)))))))
+
 (ert-deftest move-it-test-line-left-defaults-to-one-character ()
   (move-it-test--with-buffer "    body\n"
     (move-it-test--goto 1 4)

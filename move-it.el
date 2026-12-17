@@ -132,30 +132,31 @@ Keeps the region active once the current command finishes."
   "Move the region between START and END by ARG lines.
 Move |ARG| lines down, or up when ARG is negative.  Keep the relative
 position of point and mark."
-  (when (and (< arg 0) (not (move-it--line-above-p start)))
-    (user-error "Start of region on first line of buffer, cannot move up"))
-  (when (and (< 0 arg) (not (move-it--line-below-p end)))
-    (user-error "End of region on last line of buffer, cannot move down"))
-  (unless (and move-it-maintain-region-start-column
-               (memq last-command move-it--vertical-commands))
-    (setq-local move-it--region-start-column (save-excursion
-                                               (goto-char start)
-                                               (current-column))))
-  ;; The text is deleted before it is reinserted; if the insertion fails, roll
-  ;; the deletion back rather than lose the text.
-  (atomic-change-group
-    (let ((point-at-end (= (point) end))
-          (content (delete-and-extract-region start end)))
-      (goto-char start)
-      (forward-line arg)
-      ;; Overshooting lands on the empty line after a final newline; inserting
-      ;; there would add a line, so stay on the last real one.
-      (when (and (< 0 arg) (eobp) (bolp) (not (bobp)))
-        (forward-line -1))
-      (move-to-column move-it--region-start-column)
-      (let ((beg (point)))
-        (save-excursion (insert content))
-        (move-it--reselect beg (+ beg (length content)) point-at-end)))))
+  (unless (zerop arg)
+    (when (and (< arg 0) (not (move-it--line-above-p start)))
+      (user-error "Start of region on first line of buffer, cannot move up"))
+    (when (and (< 0 arg) (not (move-it--line-below-p end)))
+      (user-error "End of region on last line of buffer, cannot move down"))
+    (unless (and move-it-maintain-region-start-column
+                 (memq last-command move-it--vertical-commands))
+      (setq-local move-it--region-start-column (save-excursion
+                                                 (goto-char start)
+                                                 (current-column))))
+    ;; The text is deleted before it is reinserted; if the insertion fails, roll
+    ;; the deletion back rather than lose the text.
+    (atomic-change-group
+      (let ((point-at-end (= (point) end))
+            (content (delete-and-extract-region start end)))
+        (goto-char start)
+        (forward-line arg)
+        ;; Overshooting lands on the empty line after a final newline; inserting
+        ;; there would add a line, so stay on the last real one.
+        (when (and (< 0 arg) (eobp) (bolp) (not (bobp)))
+          (forward-line -1))
+        (move-to-column move-it--region-start-column)
+        (let ((beg (point)))
+          (save-excursion (insert content))
+          (move-it--reselect beg (+ beg (length content)) point-at-end))))))
 
 (defun move-it--region-horizontally (start end arg)
   "Move the region between START and END by ARG characters.
@@ -164,67 +165,69 @@ relative position of point and mark.  START and END are on one line,
 and the region stays on it: ARG is clamped to the room left before the
 start or end of the line, so overshooting stops there rather than
 signalling."
-  (let ((bol (save-excursion (goto-char start) (line-beginning-position)))
-        (eol (save-excursion (goto-char end) (line-end-position))))
-    (when (and (< arg 0) (= start bol))
-      (user-error "Start of region at beginning of line, cannot move left"))
-    (when (and (< 0 arg) (= end eol))
-      (user-error "End of region at end of line, cannot move right"))
-    (atomic-change-group
-      (let* ((arg (if (< arg 0)
-                      (max arg (- bol start))
-                    (min arg (- eol end))))
-             (point-at-end (= (point) end))
-             (content (delete-and-extract-region start end)))
-        (goto-char start)
-        (forward-char arg)
-        (let ((beg (point)))
-          (save-excursion (insert content))
-          (move-it--reselect beg (+ beg (length content)) point-at-end))))))
+  (unless (zerop arg)
+    (let ((bol (save-excursion (goto-char start) (line-beginning-position)))
+          (eol (save-excursion (goto-char end) (line-end-position))))
+      (when (and (< arg 0) (= start bol))
+        (user-error "Start of region at beginning of line, cannot move left"))
+      (when (and (< 0 arg) (= end eol))
+        (user-error "End of region at end of line, cannot move right"))
+      (atomic-change-group
+        (let* ((arg (if (< arg 0)
+                        (max arg (- bol start))
+                      (min arg (- eol end))))
+               (point-at-end (= (point) end))
+               (content (delete-and-extract-region start end)))
+          (goto-char start)
+          (forward-char arg)
+          (let ((beg (point)))
+            (save-excursion (insert content))
+            (move-it--reselect beg (+ beg (length content)) point-at-end)))))))
 
 (defun move-it--wholeline-region-vertically (start end arg)
   "Move the lines spanned by START and END by ARG lines.
 Move |ARG| lines down, or up when ARG is negative.  Keep the relative
 position of point and mark within the moved block."
-  ;; `forward-line' ignores fields, so line bounds must too, or a prompt is
-  ;; cut off the line that carries it.
-  (let* ((inhibit-field-text-motion t)
-         (block-start (save-excursion
-                        (goto-char start)
-                        (line-beginning-position)))
-         ;; A region ending at column 0 stops before that line, so do not pull
-         ;; the line into the block just because END touches it.  The marker
-         ;; advances over insertions at it, so a block running to the end of
-         ;; the buffer takes in the newline `move-it--with-final-newline' adds.
-         (block-end (copy-marker (save-excursion
-                                   (goto-char end)
-                                   (unless (and (bolp) (> end start))
-                                     (forward-line 1))
-                                   (point))
-                                 t)))
-    ;; Test the block's own bounds, not the raw region: END may sit on a line
-    ;; the block does not contain.  Test before touching the buffer, so a
-    ;; refused move leaves it unmodified.
-    (when (and (< arg 0) (not (move-it--line-above-p block-start)))
-      (user-error "Start of region on first line of buffer, cannot move up"))
-    (when (and (< 0 arg) (not (move-it--line-below-p (1- block-end))))
-      (user-error "End of region on last line of buffer, cannot move down"))
-    ;; Outside the final-newline wrapper, so a failed move also takes back
-    ;; the newline it added.
-    (atomic-change-group
-      (move-it--with-final-newline
-        (let ((point-at-end (= (point) end))
-              (start-offset (- start block-start))
-              (end-offset (- block-end end))
-              (content (delete-and-extract-region block-start block-end)))
-          (set-marker block-end nil)
-          (goto-char block-start)
-          (forward-line arg)
-          (let ((beg (point)))
-            (save-excursion (insert content))
-            (move-it--reselect (+ beg start-offset)
-                               (+ beg (length content) (- end-offset))
-                               point-at-end)))))))
+  (unless (zerop arg)
+    ;; `forward-line' ignores fields, so line bounds must too, or a prompt is
+    ;; cut off the line that carries it.
+    (let* ((inhibit-field-text-motion t)
+           (block-start (save-excursion
+                          (goto-char start)
+                          (line-beginning-position)))
+           ;; A region ending at column 0 stops before that line, so do not pull
+           ;; the line into the block just because END touches it.  The marker
+           ;; advances over insertions at it, so a block running to the end of
+           ;; the buffer takes in the newline `move-it--with-final-newline' adds.
+           (block-end (copy-marker (save-excursion
+                                     (goto-char end)
+                                     (unless (and (bolp) (> end start))
+                                       (forward-line 1))
+                                     (point))
+                                   t)))
+      ;; Test the block's own bounds, not the raw region: END may sit on a line
+      ;; the block does not contain.  Test before touching the buffer, so a
+      ;; refused move leaves it unmodified.
+      (when (and (< arg 0) (not (move-it--line-above-p block-start)))
+        (user-error "Start of region on first line of buffer, cannot move up"))
+      (when (and (< 0 arg) (not (move-it--line-below-p (1- block-end))))
+        (user-error "End of region on last line of buffer, cannot move down"))
+      ;; Outside the final-newline wrapper, so a failed move also takes back
+      ;; the newline it added.
+      (atomic-change-group
+        (move-it--with-final-newline
+          (let ((point-at-end (= (point) end))
+                (start-offset (- start block-start))
+                (end-offset (- block-end end))
+                (content (delete-and-extract-region block-start block-end)))
+            (set-marker block-end nil)
+            (goto-char block-start)
+            (forward-line arg)
+            (let ((beg (point)))
+              (save-excursion (insert content))
+              (move-it--reselect (+ beg start-offset)
+                                 (+ beg (length content) (- end-offset))
+                                 point-at-end))))))))
 
 (defun move-it--wholeline-region-horizontally (start end arg)
   "Indent the lines spanned by START and END by ARG columns.
@@ -234,31 +237,33 @@ content in the region, not only those that start in it."
   (let ((start (save-excursion
                  (goto-char start)
                  (line-beginning-position))))
-    (indent-rigidly start end arg)
+    (unless (zerop arg)
+      (indent-rigidly start end arg))
     (setq deactivate-mark nil)))
 
 (defun move-it--line-vertically (arg)
   "Move the line at point by ARG lines.
 Move |ARG| lines down, or up when ARG is negative."
-  ;; As in `move-it--wholeline-region-vertically'.
-  (let ((inhibit-field-text-motion t))
-    ;; See `move-it--line-below-p': the empty line a final newline leaves is
-    ;; not a line of the buffer.
-    (when (and (eobp) (bolp) (not (bobp)))
-      (user-error "After the last line of buffer, no line to move"))
-    (when (and (< arg 0) (not (move-it--line-above-p (point))))
-      (user-error "On first line of buffer, cannot move up"))
-    (when (and (< 0 arg) (not (move-it--line-below-p (point))))
-      (user-error "On last line of buffer, cannot move down"))
-    (atomic-change-group
-      (move-it--with-final-newline
-        (let ((col (current-column))
-              (line (delete-and-extract-region
-                     (line-beginning-position)
-                     (save-excursion (forward-line 1) (point)))))
-          (forward-line arg)
-          (save-excursion (insert line))
-          (move-to-column col))))))
+  (unless (zerop arg)
+    ;; As in `move-it--wholeline-region-vertically'.
+    (let ((inhibit-field-text-motion t))
+      ;; See `move-it--line-below-p': the empty line a final newline leaves is
+      ;; not a line of the buffer.
+      (when (and (eobp) (bolp) (not (bobp)))
+        (user-error "After the last line of buffer, no line to move"))
+      (when (and (< arg 0) (not (move-it--line-above-p (point))))
+        (user-error "On first line of buffer, cannot move up"))
+      (when (and (< 0 arg) (not (move-it--line-below-p (point))))
+        (user-error "On last line of buffer, cannot move down"))
+      (atomic-change-group
+        (move-it--with-final-newline
+          (let ((col (current-column))
+                (line (delete-and-extract-region
+                       (line-beginning-position)
+                       (save-excursion (forward-line 1) (point)))))
+            (forward-line arg)
+            (save-excursion (insert line))
+            (move-to-column col)))))))
 
 (defun move-it--line-horizontally (arg)
   "Indent the line at point by ARG columns.
@@ -270,7 +275,8 @@ it moves to the start of the text, and at the beginning of the line it
 stays put."
   ;; `indent-rigidly' clears blank lines, which suits a block but would make
   ;; indenting a single blank line delete its whitespace.
-  (unless (save-excursion (beginning-of-line) (looking-at-p "[ \t]*$"))
+  (unless (or (zerop arg)
+              (save-excursion (beginning-of-line) (looking-at-p "[ \t]*$")))
     (indent-rigidly (line-beginning-position) (line-end-position) arg)))
 
 
