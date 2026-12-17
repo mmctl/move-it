@@ -189,6 +189,9 @@ signalling."
 Move |ARG| lines down, or up when ARG is negative.  Keep the relative
 position of point and mark within the moved block."
   (let* ((arg (or arg 1))
+         ;; `forward-line' ignores fields, so line bounds must too, or a
+         ;; prompt is cut off the line that carries it.
+         (inhibit-field-text-motion t)
          (block-start (save-excursion
                         (goto-char start)
                         (line-beginning-position)))
@@ -240,7 +243,9 @@ content in the region, not only those that start in it."
 (defun move-it--line-vertically (&optional arg)
   "Move the line at point by ARG lines, 1 line down by default.
 Move |ARG| lines down, or up when ARG is negative."
-  (let ((arg (or arg 1)))
+  (let ((arg (or arg 1))
+        ;; As in `move-it--wholeline-region-vertically'.
+        (inhibit-field-text-motion t))
     (when (and (< arg 0) (not (move-it--line-above-p (point))))
       (user-error "On first line of buffer, cannot move up"))
     (when (and (< 0 arg) (not (move-it--line-below-p (point))))

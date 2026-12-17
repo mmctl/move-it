@@ -524,6 +524,19 @@ inserted right after it."
                     :type 'text-read-only)
       (should (equal (move-it-test--contents) (concat "one\nX\nthree" final))))))
 
+(ert-deftest move-it-test-vertical-moves-take-whole-lines-despite-fields ()
+  "Regression: a prompt field does not cut a line moving up or down."
+  (move-it-test--with-buffer ""
+    (insert "one\n" (propertize "$ " 'field 'prompt) "cmd\nthree\n")
+    (move-it-test--goto 2 3)                ; in "cmd"
+    (move-it-line-up 1)
+    (should (equal (move-it-test--contents) "$ cmd\none\nthree\n")))
+  (move-it-test--with-buffer ""
+    (insert "one\n" (propertize "> " 'field 'prompt) "ab\nthree\nfour\n")
+    (move-it-test--select 2 3 3 2)          ; lines "> ab" and "three"
+    (move-it-region-down (region-beginning) (region-end) 1)
+    (should (equal (move-it-test--contents) "one\nfour\n> ab\nthree\n"))))
+
 (ert-deftest move-it-test-block-stays-active-without-final-newline ()
   "Regression: removing the temporary final newline deactivated the region."
   (move-it-test--with-keys "L1\nL2\nL3\nL4\nL5"
